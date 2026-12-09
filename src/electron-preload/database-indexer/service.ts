@@ -1,10 +1,11 @@
 import {addDocumentToIndex, createIndex, removeDocumentFromIndex, vacuumIndex} from "ndx";
 import {expandTerm, query} from "ndx-query";
+import type {QueryResult} from "ndx-query";
 import {Subscription} from "rxjs";
 
 import {buildLoggerBundle, resolveIpcMainApi} from "src/electron-preload/lib/util";
 import {htmlToText} from "src/shared/util/html-to-text";
-import {INDEXABLE_MAIL_FIELDS, IndexableMail, IndexableMailId, MailAddress, MailsIndex, MIME_TYPES} from "src/shared/model/database";
+import {INDEXABLE_MAIL_FIELDS, IndexableMail, MailAddress, MIME_TYPES} from "src/shared/model/database";
 
 const logger = buildLoggerBundle(__filename);
 
@@ -88,9 +89,13 @@ function buildFieldDescription(): DeepReadonly<
     };
 }
 
-type MailsIndexKey = Readonly<{pk: IndexableMailId}>;
+type MailsIndexKey = Readonly<Pick<IndexableMail, "pk">>;
 
-export function createMailsIndex(): MailsIndex {
+export function createMailsIndex(): {
+    add: (mail: IndexableMail) => void;
+    remove: (id: MailsIndexKey["pk"]) => void;
+    search: (q: string) => {items: Array<QueryResult<MailsIndexKey["pk"]>>; expandedTerms: string[]};
+} {
     const fieldDescription = buildFieldDescription();
     const index = createIndex<MailsIndexKey>(Object.keys(fieldDescription).length);
     const fields = Object.values(fieldDescription);
@@ -103,9 +108,9 @@ export function createMailsIndex(): MailsIndex {
     };
     // "removeDocumentFromIndex" leaves the postings in the index until "vacuumIndex" gets called, so each indexed version
     // of a mail gets its own key, this way "query" can skip the leftovers of older versions and "vacuumIndex" can drop them
-    const keys = new Map<IndexableMailId, MailsIndexKey>();
+    const keys = new Map<MailsIndexKey["pk"], MailsIndexKey>();
     const removedKeys = new Set<MailsIndexKey>();
-    const remove = (pk: IndexableMailId): void => {
+    const remove = (pk: MailsIndexKey["pk"]): void => {
         const key = keys.get(pk);
         if (!key) {
             return;
@@ -136,6 +141,8 @@ export function createMailsIndex(): MailsIndex {
         },
     };
 }
+
+type MailsIndex = ReturnType<typeof createMailsIndex>;
 
 export function addToMailsIndex(index: MailsIndex, mails: IndexableMail[]): void {
     for (const mail of mails) {

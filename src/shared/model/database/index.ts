@@ -1,4 +1,3 @@
-import type {QueryResult} from "ndx-query";
 import {Model as StoreModel} from "fs-json-store";
 
 import {AccountConfig} from "src/shared/model/account";
@@ -170,19 +169,9 @@ export type DbAccountPk = NoExtraProps<{login: string}>;
 export type IndexableMail = NoExtraProps<
     Pick<
         Mail,
-        keyof Pick<
-            Mail,
-            "pk" | "subject" | "body" | "sender" | "toRecipients" | "ccRecipients" | "bccRecipients" | "attachments" | "mimeType"
-        >
+        "pk" | "subject" | "body" | "sender" | "toRecipients" | "ccRecipients" | "bccRecipients" | "attachments" | "mimeType"
     >
 >;
 
+// TODO: inline as `IndexableMail["pk"]` as it's used in only a few places and adds unnecessary cognitive load
 export type IndexableMailId = NoExtraProps<IndexableMail["pk"]>;
-
-export type MailsIndex = NoExtraProps<
-    {
-        add: (mail: IndexableMail) => void;
-        remove: (id: IndexableMailId) => void;
-        search: (q: string) => {items: Array<QueryResult<IndexableMailId>>; expandedTerms: string[]};
-    }
->;

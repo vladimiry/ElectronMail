@@ -62,8 +62,10 @@ export async function buildEndpoints(ctx: Context): Promise<Pick<IpcMainApiEndpo
             if (fetchStage === "bootstrap_init") {
                 for (const db of [ctx.sessionDb, ctx.db]) {
                     setTimeout(() => {
+                        if (!IPC_MAIN_API_DB_INDEXER_REQUEST$.observed) {
+                            return; // full text search is disabled, there is no indexer to send it to
+                        }
                         // removing stale mails form the full text search index
-                        // TODO performance optimization: send mails to indexing process if indexing feature activated
                         IPC_MAIN_API_DB_INDEXER_REQUEST$.next(
                             IPC_MAIN_API_DB_INDEXER_REQUEST_ACTIONS.Index({
                                 uid: new UUID(4).format(),
@@ -103,8 +105,10 @@ export async function buildEndpoints(ctx: Context): Promise<Pick<IpcMainApiEndpo
 
                 if (entityType === "mails") {
                     setTimeout(() => {
+                        if (!IPC_MAIN_API_DB_INDEXER_REQUEST$.observed) {
+                            return; // full text search is disabled, so no point in decompressing all the mail bodies
+                        }
                         // send mails to indexing process
-                        // TODO performance optimization: send mails to indexing process if indexing feature activated
                         IPC_MAIN_API_DB_INDEXER_REQUEST$.next(
                             IPC_MAIN_API_DB_INDEXER_REQUEST_ACTIONS.Index({
                                 uid: new UUID(4).format(),

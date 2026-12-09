@@ -1,19 +1,22 @@
 import {Actions, createEffect} from "@ngrx/effects";
-import {concatMap, filter, finalize, map, mergeMap, switchMap, takeUntil, tap, throttleTime, withLatestFrom} from "rxjs/operators";
-import {EMPTY, forkJoin, from, merge, of} from "rxjs";
+import {combineLatest, EMPTY, forkJoin, from, merge, of} from "rxjs";
+import {
+    concatMap, distinctUntilChanged, filter, finalize, map, mergeMap, scan, startWith, switchMap, takeUntil, tap, throttleTime,
+    withLatestFrom,
+} from "rxjs/operators";
 import {inject, Injectable, NgZone} from "@angular/core";
 import {omit, pick} from "remeda";
 import {select, Store} from "@ngrx/store";
 import UUID from "pure-uuid";
 
 import {ACCOUNTS_ACTIONS, DB_VIEW_ACTIONS, OPTIONS_ACTIONS} from "src/web/browser-window/app/store/actions";
+import {AccountsSelectors, OptionsSelectors} from "src/web/browser-window/app/store/selectors";
 import {curryFunctionMembers} from "src/shared/util";
 import {ElectronService} from "src/web/browser-window/app/_core/electron.service";
 import {getWebLogger} from "src/web/browser-window/util";
 import {IPC_MAIN_API_NOTIFICATION_ACTIONS} from "src/shared/api/main-process/actions";
 import {ofType} from "src/shared/util/ngrx-of-type";
 import {ONE_SECOND_MS} from "src/shared/const";
-import {OptionsSelectors} from "src/web/browser-window/app/store/selectors";
 import {State} from "src/web/browser-window/app/store/reducers/db-view";
 
 const _logger = getWebLogger(__filename);
@@ -33,19 +36,35 @@ export class DbViewEffects {
                     const logger = curryFunctionMembers(_logger, `[${action.type}][${webAccountPk.accountIndex}]`);
                     const dispose$ = from(finishPromise).pipe(tap(() => logger.info("dispose")));
                     const ipcMainClient = this.api.ipcMainClient({finishPromise, serialization: "msgpackr"});
+                    // the view is only visible for the selected account in "db view" mode, loading it otherwise is wasted work
+                    // since every load rebuilds the whole folders/mails tree in the main process and sends it over IPC
+                    const visible$ = combineLatest([
+                        this.store.pipe(select(AccountsSelectors.FEATURED.selectedLogin)),
+                        this.store.pipe(select(AccountsSelectors.ACCOUNTS.pickAccount({login: webAccountPk.login}))),
+                    ]).pipe(
+                        map(([selectedLogin, account]) => selectedLogin === webAccountPk.login && Boolean(account?.databaseView)),
+                        distinctUntilChanged(),
+                    );
+                    const modificationsCount$ = this.store.pipe(
+                        select(OptionsSelectors.FEATURED.mainProcessNotificationAction),
+                        ofType(IPC_MAIN_API_NOTIFICATION_ACTIONS.DbPatchAccount),
+                        filter(({payload: {key}}) => key.login === webAccountPk.login),
+                        filter(({payload: {entitiesModified}}) => entitiesModified),
+                        scan((count) => count + 1, 0),
+                        startWith(0),
+                    );
+                    let loadedModificationsCount: number | undefined;
 
                     logger.info("setup");
 
                     return merge(
-                        // data load (initial)
-                        from(ipcMainClient("dbGetAccountDataView")(webAccountPk)),
-                        // data load (on change in the main process)
-                        this.store.pipe(
-                            select(OptionsSelectors.FEATURED.mainProcessNotificationAction),
-                            ofType(IPC_MAIN_API_NOTIFICATION_ACTIONS.DbPatchAccount),
-                            filter(({payload: {key}}) => key.login === webAccountPk.login),
-                            filter(({payload: {entitiesModified}}) => entitiesModified),
-                            switchMap(() => from(ipcMainClient("dbGetAccountDataView")(webAccountPk))),
+                        // data load (initial and on change in the main process), postponed while the view is hidden
+                        combineLatest([visible$, modificationsCount$]).pipe(
+                            filter(([visible, count]) => visible && count !== loadedModificationsCount),
+                            switchMap(([, count]) => {
+                                loadedModificationsCount = count;
+                                return from(ipcMainClient("dbGetAccountDataView")(webAccountPk));
+                            }),
                         ),
                         // side notification (status/progress patching)
                         this.store.pipe(

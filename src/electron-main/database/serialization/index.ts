@@ -14,6 +14,13 @@ import * as Model from "./model";
 
 const _logger = curryFunctionMembers(electronLog, __filename);
 
+// msgpackr keeps its buffers between calls: the write buffer (sized for the biggest mails portion, it only gets dropped above 1 GB)
+// and the last unpacked buffer (through a cached DataView), so once the database is read/written they get swapped for tiny ones
+const releaseMsgpackrBuffers = (): void => {
+    msgpackr.useBuffer(Buffer.alloc(8192));
+    msgpackr.unpack(Buffer.from([0xc0])); // "nil"
+};
+
 export const buildSerializer: (
     file: string,
 ) => {
@@ -41,6 +48,7 @@ export const buildSerializer: (
 
                 if (!serializationDataMap) { // backward compatibility support
                     const db = msgpackr.unpack(await decryptBuffer(await fsAsync.readFile(file), encryptionAdapter)) as FsDb;
+                    releaseMsgpackrBuffers();
                     logger.verbose("end");
                     return db;
                 }
@@ -90,6 +98,7 @@ export const buildSerializer: (
                     throw new Error("Unable to deserialize the incomplete data");
                 }
 
+                releaseMsgpackrBuffers();
                 logger.verbose("end");
 
                 return resultDb as FsDb;
@@ -169,7 +178,7 @@ export const buildSerializer: (
 
                         await fileStream.finish({serialization: {type: "msgpack", dataMap}});
                     })(),
-                ]);
+                ]).finally(releaseMsgpackrBuffers);
 
                 logger.verbose("end");
             };

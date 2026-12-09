@@ -101,6 +101,8 @@ export class Database {
 
     private readonly saveToFileQueue = new asap();
 
+    private queuedSaveToFile: Promise<void> | undefined;
+
     private readonly serializer: ReturnType<typeof buildSerializer>;
 
     private [DB_INSTANCE_PROP_NAME]: FsDb = Database.buildEmptyDb();
@@ -184,7 +186,12 @@ export class Database {
     async saveToFile(): Promise<void> {
         this.logger.info(nameof(Database.prototype.saveToFile)); // eslint-disable-line @typescript-eslint/unbound-method
 
-        return this.saveToFileQueue.q(async () => {
+        // a save that is queued but not started yet reads the data once it starts, so it covers this call too
+        // (otherwise, with several accounts syncing, the session database gets fully serialized again for each of them)
+        this.queuedSaveToFile ??= this.saveToFileQueue.q(async () => {
+            // data gets read from here on, so the next calls need another save
+            // (asap-es starts jobs asynchronously, so this always runs after the assignment above)
+            this.queuedSaveToFile = undefined;
             const duration = hrtimeDuration();
             const dataToStore: DeepReadonly<FsDb> = {
                 ...this.dbInstance,
@@ -196,6 +203,8 @@ export class Database {
 
             this.logStats(nameof(Database.prototype.saveToFile), duration); // eslint-disable-line @typescript-eslint/unbound-method
         });
+
+        return this.queuedSaveToFile;
     }
 
     async setMergeIdAndSaveToFile(value: FsDb["mergeId"]): Promise<void> {

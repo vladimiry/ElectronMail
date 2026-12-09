@@ -2,10 +2,10 @@ import {Deferred} from "ts-deferred";
 import type {EncryptionAdapter} from "fs-json-store-encryption-adapter";
 import fs from "fs";
 import fsBackwardsStream from "fs-backwards-stream";
-import {gunzip, gzip} from "zlib";
 import {Packr} from "msgpackr";
 import {promisify} from "util";
 import WriteStreamAtomic from "fs-write-stream-atomic";
+import {constants as zlibConstants, gunzip, gzip, zstdCompress, zstdDecompress} from "zlib";
 
 import type {Config} from "src/shared/model/options";
 import type {FsDb} from "src/shared/model/database";
@@ -30,16 +30,25 @@ export const CONST = {
     compressionLevelsFallback: {gzip: 6, zstd: 7},
 } as const;
 
-const resolveZstdWasm = (() => {
-    let lib: typeof import("@oneidentity/zstd-js/wasm")["ZstdSimple"] | undefined;
-    return async () => {
-        if (!lib) {
-            const {ZstdInit} = await import("@oneidentity/zstd-js/wasm");
-            const {ZstdSimple} = await ZstdInit();
-            lib = ZstdSimple;
-        }
-        return lib;
-    };
+// zstd-js (used before node got zstd support) compresses 18 more bytes than given and cuts them off when decompressing,
+// so the same is done here, this way older files can still be read and older app versions can read the new ones
+const zstd = (() => {
+    const extraBytes = 18;
+    const compress = promisify(zstdCompress);
+    const decompress = promisify(zstdDecompress);
+    const chunkSize = ONE_MB_BYTES; // with the default 16 KB it's noticeably slower on portions of tens of MB
+    return {
+        async compress(data: Buffer, level: number): Promise<Buffer> {
+            const input = Buffer.concat([data, Buffer.alloc(extraBytes)]);
+            // zstd-js also needs the size in the frame header, it only gets written there if it's known upfront
+            // (not an inline object since "@types/node" doesn't know "pledgedSrcSize" yet)
+            const options = {chunkSize, params: {[zlibConstants.ZSTD_c_compressionLevel]: level}, pledgedSrcSize: input.byteLength};
+            return compress(input, options);
+        },
+        async decompress(data: Buffer): Promise<Buffer> {
+            return (await decompress(data, {chunkSize})).subarray(0, -extraBytes);
+        },
+    } as const;
 })();
 
 export const decryptBuffer = async (
@@ -51,7 +60,7 @@ export const decryptBuffer = async (
     return compressionType === "gzip"
         ? zlibAsync.gunzip(decryptedBuffer)
         : (compressionType === "zstd")
-        ? Buffer.from((await resolveZstdWasm()).decompress(decryptedBuffer))
+        ? zstd.decompress(decryptedBuffer)
         : decryptedBuffer;
 };
 
@@ -77,11 +86,8 @@ export const serializeDataMapItem = async (
     const encryptedData = await encryptionAdapter.write(
         compressionType === "gzip"
             ? await zlibAsync.gzip(serializedDataBuffer, {level})
-            // TODO explore the "zstd" library payload size limitation: min 100 bytes
-            // eslint-disable-next-line max-len
-            // https://github.com/OneIdentity/zstd-js/blob/d9de2d24e6b61ae9d3cf86c2838a117555c1e835/src/components/common/zstd-simple/zstd-simple.ts#L23
-            : (compressionType === "zstd" && serializedDataBuffer.byteLength > 100)
-            ? Buffer.from((await resolveZstdWasm()).compress(serializedDataBuffer, level))
+            : (compressionType === "zstd")
+            ? await zstd.compress(serializedDataBuffer, level)
             : serializedDataBuffer,
     );
     const encryptionHeaderBuffer = encryptedData.slice(CONST.zero, encryptedData.indexOf(CONST.headerZeroByteMark));

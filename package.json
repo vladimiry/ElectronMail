@@ -122,7 +122,6 @@
     "@ngrx/effects": "22.0.1",
     "@ngrx/store": "22.0.1",
     "@ngtools/webpack": "22.2.0",
-    "@oneidentity/zstd-js": "1.0.3",
     "@playwright/test": "1.63.0",
     "@rgba-image/lanczos": "0.1.1",
     "@t-bowersox/cookie": "github:vladimiry-playground/t-bowersox-cookie",

@@ -61,6 +61,8 @@ export async function buildEndpoints(ctx: Context): Promise<Pick<IpcMainApiEndpo
 
             if (fetchStage === "bootstrap_init") {
                 for (const db of [ctx.sessionDb, ctx.db]) {
+                    // collected now since the account gets emptied below, before the timer callback runs
+                    const remove = Array.from(new Set(Object.keys(db.getAccount(accountKey)?.mails ?? {}))).map((pk) => ({pk}));
                     setTimeout(() => {
                         if (!IPC_MAIN_API_DB_INDEXER_REQUEST$.observed) {
                             return; // full text search is disabled, there is no indexer to send it to
@@ -72,7 +74,7 @@ export async function buildEndpoints(ctx: Context): Promise<Pick<IpcMainApiEndpo
                                 ...narrowIndexActionPayload({
                                     key: accountKey,
                                     add: [],
-                                    remove: Array.from(new Set(Object.keys(db.getAccount(accountKey)?.mails ?? {}))).map((pk) => ({pk})),
+                                    remove,
                                 }),
                             }),
                         );

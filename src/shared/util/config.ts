@@ -71,6 +71,7 @@ export function initialConfig(): Config {
             disableNotLoggedInTrayIndication: false,
             disableSpamNotifications: true,
             doNotRenderNotificationBadgeValue: false,
+            dropEncryptedMailBodies: false,
             enableHideControlsHotkey: false,
             findInPage: true,
             fullTextSearch: true,

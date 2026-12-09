@@ -1,8 +1,8 @@
 import {buildBaseEntity, buildPk} from "src/electron-preload/webview/lib/database-entity/index";
-import {buildLoggerBundle} from "src/electron-preload/lib/util";
+import {buildLoggerBundle, resolveCachedConfig} from "src/electron-preload/lib/util";
+import {canDropEncryptedMailBody, lzutf8Util} from "src/shared/util/entity";
 import * as DatabaseModel from "src/shared/model/database";
 import {isErrorOnRateLimitedMethodCall} from "src/electron-preload/webview/lib/util";
-import {lzutf8Util} from "src/shared/util/entity";
 import {MessagesResponse} from "src/electron-preload/webview/lib/rest-model";
 import {MIME_TYPES} from "src/shared/model/database";
 import {ONE_SECOND_MS, PACKAGE_VERSION} from "src/shared/const";
@@ -89,8 +89,15 @@ export async function buildMail(
         bodyPart.failedDownload = failedDownload;
     }
 
+    const mimeType = "MIMEType" in input
+        ? input.MIMEType
+        : MIME_TYPES.AUTOMATIC;
+    // the config is read once per page load, the emails stored before the option got enabled get cleaned up by the main process
+    const {dropEncryptedMailBodies} = await resolveCachedConfig(logger);
+    const dropEncryptedBody = dropEncryptedMailBodies && canDropEncryptedMailBody({failedDownload: bodyPart.failedDownload, mimeType});
+
     return {
-        ...buildBaseEntity(input),
+        ...buildBaseEntity(dropEncryptedBody ? {...input, Body: ""} : input),
         conversationEntryPk: buildPk(input.ConversationID),
         mailFolderIds: input.LabelIDs,
         sentDate: input.Time * ONE_SECOND_MS,
@@ -111,8 +118,6 @@ export async function buildMail(
             : input.IsForwarded
             ? DatabaseModel.REPLY_TYPE.FORWARD
             : DatabaseModel.REPLY_TYPE.NONE,
-        mimeType: "MIMEType" in input
-            ? input.MIMEType
-            : MIME_TYPES.AUTOMATIC,
+        mimeType,
     };
 }

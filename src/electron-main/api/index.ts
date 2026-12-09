@@ -16,6 +16,7 @@ import {Context} from "src/electron-main/model";
 import {curryFunctionMembers} from "src/shared/util";
 import {Database} from "src/electron-main/database";
 import {deletePassword, getPassword, setPassword} from "src/electron-main/keytar";
+import {dropEncryptedMailBodies} from "src/electron-main/database/util";
 import * as EndpointsBuilders from "./endpoints-builders";
 import {initAccountSessions} from "src/electron-main/session";
 import {IPC_MAIN_API, IpcMainApiEndpoints, IpcMainServiceScan} from "src/shared/api/main-process";
@@ -277,6 +278,10 @@ export const initApiEndpoints = async (ctx: Context): Promise<IpcMainApiEndpoint
                 if (upgraded) {
                     needToSave[dbType] = true;
                 }
+                // done once, at the first start with the option enabled (see "encryptedMailBodiesDropped" update below)
+                if (config.dropEncryptedMailBodies && !config.encryptedMailBodiesDropped && dropEncryptedMailBodies(db)) {
+                    needToSave[dbType] = true;
+                }
             }
 
             { // cleaning thins if some db savings got failed before (previous app runs)
@@ -335,6 +340,17 @@ export const initApiEndpoints = async (ctx: Context): Promise<IpcMainApiEndpoint
                     ctx.sessionDb.reset();
                 }
                 await ctx.sessionDb.saveToFile();
+            }
+
+            // the databases got saved at this point, so the emails cleanup above doesn't need to happen again
+            // (and if the option is now disabled, it will have to happen again once it's enabled back)
+            if (Boolean(config.encryptedMailBodiesDropped) !== config.dropEncryptedMailBodies) {
+                await ctx.configStoreQueue.q(async () => {
+                    await ctx.configStore.write({
+                        ...await ctx.configStore.readExisting(),
+                        encryptedMailBodiesDropped: config.dropEncryptedMailBodies,
+                    });
+                });
             }
 
             if (config.fullTextSearch) {

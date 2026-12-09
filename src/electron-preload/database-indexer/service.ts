@@ -1,4 +1,4 @@
-import {addDocumentToIndex, createIndex, removeDocumentFromIndex} from "ndx";
+import {addDocumentToIndex, createIndex, removeDocumentFromIndex, vacuumIndex} from "ndx";
 import {expandTerm, query} from "ndx-query";
 import {Subscription} from "rxjs";
 
@@ -88,9 +88,11 @@ function buildFieldDescription(): DeepReadonly<
     };
 }
 
+type MailsIndexKey = Readonly<{pk: IndexableMailId}>;
+
 export function createMailsIndex(): MailsIndex {
     const fieldDescription = buildFieldDescription();
-    const index = createIndex<IndexableMailId>(Object.keys(fieldDescription).length);
+    const index = createIndex<MailsIndexKey>(Object.keys(fieldDescription).length);
     const fields = Object.values(fieldDescription);
     const fieldAccessors = fields.map((field) => field.accessor);
     const fieldBoostFactors = fields.map((field) => field.boost);
@@ -99,15 +101,36 @@ export function createMailsIndex(): MailsIndex {
             lowerCaseFilter(term),
         );
     };
+    // "removeDocumentFromIndex" leaves the postings in the index until "vacuumIndex" gets called, so each indexed version
+    // of a mail gets its own key, this way "query" can skip the leftovers of older versions and "vacuumIndex" can drop them
+    const keys = new Map<IndexableMailId, MailsIndexKey>();
+    const removedKeys = new Set<MailsIndexKey>();
+    const remove = (pk: IndexableMailId): void => {
+        const key = keys.get(pk);
+        if (!key) {
+            return;
+        }
+        keys.delete(pk);
+        removeDocumentFromIndex(index, removedKeys, key);
+        // vacuuming walks through the whole index, so it only happens once removed docs make up a good part of it
+        if (removedKeys.size >= Math.max(100, index.docs.size / 4)) {
+            vacuumIndex(index, removedKeys);
+        }
+    };
 
     return {
-        add: (mail) => addDocumentToIndex(index, fieldAccessors, tokenizer, termFilter, mail.pk, mail),
-        remove: (id) => {
-            removeDocumentFromIndex(index, new Set<IndexableMailId>(), id);
+        add: (mail) => {
+            // mails get indexed again on every update (read flag, labels, etc), so the previous version has to go first
+            remove(mail.pk);
+            const key = {pk: mail.pk};
+            keys.set(mail.pk, key);
+            addDocumentToIndex(index, fieldAccessors, tokenizer, termFilter, key, mail);
         },
+        remove,
         search: (q) => {
             return {
-                items: query(index, fieldBoostFactors, 1.2, 0.75, tokenizer, termFilter, undefined, q),
+                items: query(index, fieldBoostFactors, 1.2, 0.75, tokenizer, termFilter, removedKeys, q)
+                    .map(({key, score}) => ({key: key.pk, score})),
                 expandedTerms: expandTerm(index, q),
             };
         },

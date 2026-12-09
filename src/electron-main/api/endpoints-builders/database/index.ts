@@ -61,6 +61,8 @@ export async function buildEndpoints(ctx: Context): Promise<Pick<IpcMainApiEndpo
 
             if (fetchStage === "bootstrap_init") {
                 for (const db of [ctx.sessionDb, ctx.db]) {
+                    // collected now since the account gets emptied below, before the timer callback runs
+                    const remove = Array.from(new Set(Object.keys(db.getAccount(accountKey)?.mails ?? {}))).map((pk) => ({pk}));
                     setTimeout(() => {
                         // removing stale mails form the full text search index
                         // TODO performance optimization: send mails to indexing process if indexing feature activated
@@ -70,7 +72,7 @@ export async function buildEndpoints(ctx: Context): Promise<Pick<IpcMainApiEndpo
                                 ...narrowIndexActionPayload({
                                     key: accountKey,
                                     add: [],
-                                    remove: Array.from(new Set(Object.keys(db.getAccount(accountKey)?.mails ?? {}))).map((pk) => ({pk})),
+                                    remove,
                                 }),
                             }),
                         );

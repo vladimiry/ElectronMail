@@ -11,7 +11,6 @@ import {hrtimeDuration} from "src/electron-main/util";
 import {IPC_MAIN_API_DB_INDEXER_REQUEST$, IPC_MAIN_API_DB_INDEXER_RESPONSE$} from "src/electron-main/api/const";
 import {IPC_MAIN_API_DB_INDEXER_REQUEST_ACTIONS, IPC_MAIN_API_DB_INDEXER_RESPONSE_ACTIONS} from "src/shared/api/main-process/actions";
 import {ofType} from "src/shared/util/ngrx-of-type";
-import {readMailBody} from "src/shared/util/entity";
 import {UnionOf} from "src/shared/util/ngrx";
 
 const logger = curryFunctionMembers(electronLog, __filename);
@@ -21,15 +20,15 @@ type narrowIndexActionPayloadType = (
 ) => typeof payload;
 
 export const narrowIndexActionPayload: narrowIndexActionPayloadType = ((): narrowIndexActionPayloadType => {
-    const fieldsToIndex = ["pk", ...INDEXABLE_MAIL_FIELDS] as const;
+    // the body is sent as stored (usually compressed), the indexer decompresses it on its side,
+    // this way the main process doesn't spend time on that and less data goes through IPC
+    const fieldsToIndex = ["pk", ...INDEXABLE_MAIL_FIELDS, "bodyCompression"] as const;
     // @ts-expect-error 5.6.3=>5.7.2: remeda's "pick" started actiong weirdly
     const result: narrowIndexActionPayloadType = ({key, remove, add}) => {
         return {
             key,
             remove,
-            add: add.map((mail) => {
-                return {...pick(mail, fieldsToIndex), body: readMailBody(mail)};
-            }),
+            add: add.map((mail) => pick(mail, fieldsToIndex)),
         };
     };
 

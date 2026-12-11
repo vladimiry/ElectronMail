@@ -41,7 +41,7 @@ export const CONTACT_SOCIAL_TYPE = buildEnumBundle(
 
 export const MIME_TYPES = buildEnumBundle({MIME: "multipart/mixed", PLAINTEXT: "text/plain", DEFAULT: "text/html", AUTOMATIC: ""} as const);
 
-export const INDEXABLE_MAIL_FIELDS: ReadonlyArray<keyof Omit<IndexableMail, "pk">> = [
+export const INDEXABLE_MAIL_FIELDS: ReadonlyArray<keyof Omit<IndexableMail, "pk" | "bodyCompression">> = [
     "subject",
     "body",
     "sender",

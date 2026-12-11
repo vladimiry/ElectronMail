@@ -108,7 +108,7 @@ export async function buildEndpoints(ctx: Context): Promise<Pick<IpcMainApiEndpo
                 if (entityType === "mails") {
                     setTimeout(() => {
                         if (!IPC_MAIN_API_DB_INDEXER_REQUEST$.observed) {
-                            return; // full text search is disabled, so no point in decompressing all the mail bodies
+                            return; // full text search is disabled, so no point in preparing the payload
                         }
                         // send mails to indexing process
                         IPC_MAIN_API_DB_INDEXER_REQUEST$.next(

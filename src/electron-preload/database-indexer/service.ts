@@ -6,6 +6,7 @@ import {Subscription} from "rxjs";
 import {buildLoggerBundle, resolveIpcMainApi} from "src/electron-preload/lib/util";
 import {htmlToText} from "src/shared/util/html-to-text";
 import {INDEXABLE_MAIL_FIELDS, IndexableMail, MailAddress, MIME_TYPES} from "src/shared/model/database";
+import {readMailBody} from "src/shared/util/entity";
 
 const logger = buildLoggerBundle(__filename);
 
@@ -61,7 +62,11 @@ function buildFieldDescription(): DeepReadonly<
     return {
         subject: {accessor: ({subject}) => subject, boost: 7},
         body: {
-            accessor: ({body, subject, mimeType}) => {
+            accessor: (mail) => {
+                const {subject, mimeType} = mail;
+                // decompressed here and not in the main process, so only the body of the mail being indexed is held decompressed
+                const body = readMailBody(mail);
+
                 if (mimeType === MIME_TYPES.PLAINTEXT) {
                     return body;
                 }

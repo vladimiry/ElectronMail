@@ -169,7 +169,16 @@ export type DbAccountPk = NoExtraProps<{login: string}>;
 export type IndexableMail = NoExtraProps<
     Pick<
         Mail,
-        "pk" | "subject" | "body" | "sender" | "toRecipients" | "ccRecipients" | "bccRecipients" | "attachments" | "mimeType"
+        | "pk"
+        | "subject"
+        | "body"
+        | "bodyCompression"
+        | "sender"
+        | "toRecipients"
+        | "ccRecipients"
+        | "bccRecipients"
+        | "attachments"
+        | "mimeType"
     >
 >;
 

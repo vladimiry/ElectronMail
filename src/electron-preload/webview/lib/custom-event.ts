@@ -11,7 +11,7 @@ class ProtonOpenNewTabEvent extends CustomEvent<{url: string}> {
 
 export class ProtonRoosterEditorReadyEvent extends CustomEvent<{iframeDocument: Document}> {
     static readonly eventType =
-        "electron-mail:packages/components/components/editor/rooster/hooks/useInitRooster.ts:useInitRooster:onReady";
+        "electron-mail:packages/mail-composer/src/components/editor/rooster/hooks/useInitRooster.ts:useInitRooster:onReady";
 
     constructor(detail: {iframeDocument: Document}) {
         super(ProtonOpenNewTabEvent.eventType, {detail});

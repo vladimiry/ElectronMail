@@ -1,0 +1,209 @@
+diff --git a/applications/mail/src/app/components/list/banners/auto-delete/variations/AutoDeleteFreeBanner.tsx b/applications/mail/src/app/components/list/banners/auto-delete/variations/AutoDeleteFreeBanner.tsx
+index 0b47b64327..036d4d2a57 100644
+--- a/applications/mail/src/app/components/list/banners/auto-delete/variations/AutoDeleteFreeBanner.tsx
++++ b/applications/mail/src/app/components/list/banners/auto-delete/variations/AutoDeleteFreeBanner.tsx
+@@ -6,6 +6,10 @@ import AutoDeleteUpsellModal from '@proton/components/components/upsell/modals/A
+ import { PromotionBanner } from '@proton/components/containers/banner/PromotionBanner';
+
+ const AutoDeleteFreeBanner = () => {
++    if (___ELECTRON_MAIL_PROTON_SUPPRESS_UPSELL_ADS_PLACEHOLDER___) {
++        return null;
++    }
++
+     const [upsellModalProps, toggleUpsellModal, renderUpsellModal] = useModalState();
+
+     return (
+
+diff --git a/applications/mail/src/app/hooks/useShowUpsellBanner.ts b/applications/mail/src/app/hooks/useShowUpsellBanner.ts
+index b82b7ae976..0907c85ec6 100644
+--- a/applications/mail/src/app/hooks/useShowUpsellBanner.ts
++++ b/applications/mail/src/app/hooks/useShowUpsellBanner.ts
+@@ -33,12 +33,14 @@ const useShowUpsellBanner = (labelID: string) => {
+     - No other banner is shown in the message list
+     - If a value is found in the localStorage that should trigger a new display
+      */
++    /* <electron-mail-mark> */
+     const canDisplayUpsellBanner =
+         user.isFree &&
+         Date.now() > threeDaysAfterCreationDate &&
+         isInbox &&
+         needToShowUpsellBanner.current &&
+         showAgain;
++    /* </electron-mail-mark> */
+
+     const handleDismissBanner = () => {
+         // Set the ref to false so that we hide the banner and update the localStorage value
+@@ -71,6 +73,10 @@ const useShowUpsellBanner = (labelID: string) => {
+         }
+     }, []);
+
++    if (___ELECTRON_MAIL_PROTON_SUPPRESS_UPSELL_ADS_PLACEHOLDER___) {
++        return { canDisplayUpsellBanner: false, needToShowUpsellBanner, handleDismissBanner };
++    }
++
+     return { canDisplayUpsellBanner, needToShowUpsellBanner, handleDismissBanner };
+ };
+
+diff --git a/packages/components/components/topnavbar/TopNavbarUpsell.tsx b/packages/components/components/topnavbar/TopNavbarUpsell.tsx
+index bbccd7e7e9..c7e4f955b2 100644
+--- a/packages/components/components/topnavbar/TopNavbarUpsell.tsx
++++ b/packages/components/components/topnavbar/TopNavbarUpsell.tsx
+@@ -20,6 +20,7 @@ const LazyTopNavbarUpsellInner = lazy(
+ );
+
+ const TopNavbarUpsell = ({ app, offerProps }: Props) => {
++    if (___ELECTRON_MAIL_PROTON_SUPPRESS_UPSELL_ADS_PLACEHOLDER___) return null;
+     const [userSettings, loadingUserSettings] = useUserSettings();
+
+     // don't upsell during B2B trial
+
+diff --git a/applications/drive/src/app/legacy/components/layout/sidebar/SidebarStorageUpsell.tsx b/applications/drive/src/app/legacy/components/layout/sidebar/SidebarStorageUpsell.tsx
+index f7770e8be8..5466339c46 100644
+--- a/applications/drive/src/app/legacy/components/layout/sidebar/SidebarStorageUpsell.tsx
++++ b/applications/drive/src/app/legacy/components/layout/sidebar/SidebarStorageUpsell.tsx
+@@ -107,6 +107,10 @@ const getStorageUpsell = ({ app, user }: { app: APP_NAMES; user: UserModel }) =>
+         };
+     }
+
++    // by putting this "ads supressing" here, after the Danger ads got processed
++    // we suppressing only non-Danger ads below (“Danger” indicates 100% full storage and likely requires user action)
++    if (___ELECTRON_MAIL_PROTON_SUPPRESS_UPSELL_ADS_PLACEHOLDER___) return null;
++
+     if (details.drive.type === SpaceState.Warning && details.base.type === SpaceState.Warning) {
+         const result = app === APPS.PROTONDRIVE ? getDriveWarning() : getBaseWarning();
+         return {
+@@ -181,6 +185,7 @@ const SidebarStorageUpsell = ({ app, storageRef }: Props) => {
+     );
+
+     if (!upsellOutsideOfDrive) {
++        if (___ELECTRON_MAIL_PROTON_SUPPRESS_UPSELL_ADS_PLACEHOLDER___) return null;
+         const hasDriveSpecificUpsell =
+             // Drive specific upsell if subscribed to a drive plan or free plan.
+             app === APPS.PROTONDRIVE && (user.Subscribed === PRODUCT_BIT.DRIVE || user.Subscribed === 0);
+
+diff --git a/packages/components/containers/payments/subscription/SidebarStorageUpsell.tsx b/packages/components/containers/payments/subscription/SidebarStorageUpsell.tsx
+index 6f1b8f13b8..7057cc4aa1 100644
+--- a/packages/components/containers/payments/subscription/SidebarStorageUpsell.tsx
++++ b/packages/components/containers/payments/subscription/SidebarStorageUpsell.tsx
+@@ -101,6 +101,10 @@ const getStorageUpsell = ({ app, user }: { app: APP_NAMES; user: UserModel }) =>
+         };
+     }
+
++    // by putting this "ads supressing" here, after the Danger ads got processed
++    // we suppressing only non-Danger ads below (“Danger” indicates 100% full storage and likely requires user action)
++    if (___ELECTRON_MAIL_PROTON_SUPPRESS_UPSELL_ADS_PLACEHOLDER___) return null;
++
+     if (details.drive.type === SpaceState.Warning && details.base.type === SpaceState.Warning) {
+         const result = app === APPS.PROTONDRIVE ? getDriveWarning() : getBaseWarning();
+         return {
+@@ -174,6 +178,8 @@ const SidebarStorageUpsell = ({ app }: Props) => {
+         return null;
+     }
+
++    if (___ELECTRON_MAIL_PROTON_SUPPRESS_UPSELL_ADS_PLACEHOLDER___) return null;
++
+     return (
+         <div className="p-4 pt-3">
+             <div className="mb-2 flex justify-space-between">
+
+diff --git a/packages/components/containers/payments/subscription/YourStorageSection.tsx b/packages/components/containers/payments/subscription/YourStorageSection.tsx
+index 66901a80b9..0683398ed4 100644
+--- a/packages/components/containers/payments/subscription/YourStorageSection.tsx
++++ b/packages/components/containers/payments/subscription/YourStorageSection.tsx
+@@ -170,6 +170,10 @@ const YourStorageSection = ({ app }: Props) => {
+                         return getBaseDanger();
+                     }
+
++                    // by putting this "ads supressing" here, after the Danger ads got processed
++                    // we suppressing only non-Danger ads below (“Danger” indicates 100% full storage and likely requires user action)
++                    if (___ELECTRON_MAIL_PROTON_SUPPRESS_UPSELL_ADS_PLACEHOLDER___) return null;
++
+                     if (details.drive.type === SpaceState.Warning && details.base.type === SpaceState.Warning) {
+                         return app === APPS.PROTONDRIVE ? getDriveWarning() : getBaseWarning();
+                     }
+@@ -206,6 +210,7 @@ const YourStorageSection = ({ app }: Props) => {
+                 if (!data || !user.canPay) {
+                     return null;
+                 }
++                if (___ELECTRON_MAIL_PROTON_SUPPRESS_UPSELL_ADS_PLACEHOLDER___) return null;
+                 return (
+                     <div className="mb-6 mt-4">
+                         <PromotionBanner
+
+diff --git a/packages/components/containers/topBanners/StorageTopBanner/SplitStorageLimitTopBanner.tsx b/packages/components/containers/topBanners/StorageTopBanner/SplitStorageLimitTopBanner.tsx
+index 2e7aa48e47..2c19c097c0 100644
+--- a/packages/components/containers/topBanners/StorageTopBanner/SplitStorageLimitTopBanner.tsx
++++ b/packages/components/containers/topBanners/StorageTopBanner/SplitStorageLimitTopBanner.tsx
+@@ -60,6 +60,10 @@ export const SplitStorageLimitTopBanner = ({
+         return null;
+     }
+
++    // by putting this "ads supressing" here, after the Danger ads got processed
++    // we suppressing only non-Danger ads below (“Danger” indicates 100% full storage and likely requires user action)
++    if (___ELECTRON_MAIL_PROTON_SUPPRESS_UPSELL_ADS_PLACEHOLDER___) return null;
++
+     if (details.drive.type === SpaceState.Warning && details.base.type === SpaceState.Warning) {
+         return (
+             <TopBanner
+
+diff --git a/applications/mail/src/app/components/list/tip/useTips.tsx b/applications/mail/src/app/components/list/tip/useTips.tsx
+index 6d4d81efdb..a5107e1d8b 100644
+--- a/applications/mail/src/app/components/list/tip/useTips.tsx
++++ b/applications/mail/src/app/components/list/tip/useTips.tsx
+@@ -260,7 +260,7 @@ const useTips = () => {
+                 ),
+                 action: TipActionType.EnableDarkWebMonitoring,
+             },
+-            {
++            ...(___ELECTRON_MAIL_PROTON_SUPPRESS_UPSELL_ADS_PLACEHOLDER___ ? [] : [{
+                 id: 10,
+                 icon: IcBrandProtonDrive,
+                 message: c('Info')
+@@ -277,8 +277,8 @@ const useTips = () => {
+                     </Href>
+                 ),
+                 action: TipActionType.OpenProtonDrive,
+-            },
+-            {
++            }]),
++            ...(___ELECTRON_MAIL_PROTON_SUPPRESS_UPSELL_ADS_PLACEHOLDER___ ? [] : [{
+                 id: 11,
+                 icon: IcBrandProtonPass,
+                 message: c('Info')
+@@ -295,8 +295,8 @@ const useTips = () => {
+                     </Href>
+                 ),
+                 action: TipActionType.OpenProtonPass,
+-            },
+-            {
++            }]),
++            ...(___ELECTRON_MAIL_PROTON_SUPPRESS_UPSELL_ADS_PLACEHOLDER___ ? [] : [{
+                 id: 12,
+                 icon: IcBrandProtonVpn,
+                 message: c('Info')
+@@ -313,7 +313,7 @@ const useTips = () => {
+                     </Href>
+                 ),
+                 action: TipActionType.DownloadProtonVPN,
+-            },
++            }]),
+         ],
+         // eslint-disable-next-line react-hooks/exhaustive-deps -- autofix-eslint-49AB53
+         []
+--
+
+diff --git a/packages/components/components/drawer/drawerAppButtons/VPNDrawerAppButton.tsx b/packages/components/components/drawer/drawerAppButtons/VPNDrawerAppButton.tsx
+index f3df722c46..c353629215 100644
+--- a/packages/components/components/drawer/drawerAppButtons/VPNDrawerAppButton.tsx
++++ b/packages/components/components/drawer/drawerAppButtons/VPNDrawerAppButton.tsx
+@@ -15,6 +15,9 @@ const VPNDrawerAppButton = ({
+     onClick,
+     ...rest
+ }: Optional<Omit<Props, 'tooltipText' | 'buttonContent'>, 'onClick'>) => {
++    if (___ELECTRON_MAIL_PROTON_SUPPRESS_UPSELL_ADS_PLACEHOLDER___) {
++        return null;
++    }
+     const { toggleDrawerApp } = useDrawer();
+     const isVPNDrawerEnabled = useVPNDrawer();
+
+--

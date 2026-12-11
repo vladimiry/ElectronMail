@@ -1,0 +1,39 @@
+diff --git a/packages/components/hooks/useLinkHandler.tsx b/packages/components/hooks/useLinkHandler.tsx
+index 05973d5966..31dbd6eaae 100644
+--- a/packages/components/hooks/useLinkHandler.tsx
++++ b/packages/components/hooks/useLinkHandler.tsx
+@@ -11,6 +11,7 @@ import { getSecondLevelDomain, isSubDomain } from '@proton/shared/lib/helpers/ur
+ import type { MailSettings } from '@proton/shared/lib/interfaces/MailSettings';
+ import { CONFIRM_LINK } from '@proton/shared/lib/mail/mailSettings';
+ import isTruthy from '@proton/utils/isTruthy';
++import { openNewTab } from '@proton/shared/lib/helpers/browser';
+
+ import useModalState from '../components/modalTwo/useModalState';
+ import LinkConfirmationModal from '../components/notifications/LinkConfirmationModal/LinkConfirmationModal';
+@@ -118,6 +119,10 @@ export const useLinkHandler: UseLinkHandler = (
+             return;
+         }
+
++        event.preventDefault();
++        event.stopPropagation(); // Required for Safari
++        const link = punycodeUrl(src.encoded || src.raw);
++
+         if (
+             (askForConfirmation || isPhishingAttempt) &&
+             isExternal(src.raw, window.location.hostname) &&
+@@ -125,12 +130,10 @@ export const useLinkHandler: UseLinkHandler = (
+                 .filter(isTruthy) // currentDomain can be null
+                 .some((domain) => isSubDomain(hostname, domain))
+         ) {
+-            event.preventDefault();
+-            event.stopPropagation(); // Required for Safari
+-
+-            const link = punycodeUrl(src.encoded || src.raw);
+             setLink(link);
+             setLinkConfirmationModalOpen(true);
++        } else {
++            openNewTab(link);
+         }
+     });
+
+--

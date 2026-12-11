@@ -23,7 +23,7 @@ export const resolveProviderInternals = async (): Promise<ProviderInternals> => 
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment
                 _valueShape: null as any,
             },
-            "./src/app/helpers/message/messageDecrypt.ts": {value: {decryptMessage: NEVER_FN}},
+            "../../packages/mail-message/src/helpers/message/messageDecrypt.ts": {value: {decryptMessage: NEVER_FN}},
             "../../packages/shared/lib/mail/mailSettings.ts": {value: {VIEW_MODE: {GROUP: NaN, SINGLE: NaN}}},
             "../../packages/shared/lib/api/labels.ts": {value: {get: NEVER_FN}},
             "../../packages/shared/lib/api/messages.ts": {
@@ -47,7 +47,7 @@ export const resolveProviderInternals = async (): Promise<ProviderInternals> => 
             preChunkItemOverridingHook({resultKey}) {
                 if (
                     resultKey === "./src/app/components/layout/PrivateLayout.tsx"
-                    || resultKey === "./src/app/helpers/message/messageDecrypt.ts"
+                    || resultKey === "../../packages/mail-message/src/helpers/message/messageDecrypt.ts"
                 ) {
                     // mark lazy-loaded modules as initialized immediately since these modules get
                     // loaded only after a user gets signed-in, but we need to resolve the promise on initial load
@@ -74,7 +74,7 @@ export const resolveProviderInternals = async (): Promise<ProviderInternals> => 
                                         return webpack_require<ProviderInternalsLazy[typeof key]>(key);
                                     })();
                                     const useContactsModule = (() => {
-                                        const key = "./src/app/hooks/contact/useContacts.ts";
+                                        const key = "../../packages/mail-message/src/hooks/contact/useContacts.ts";
                                         return webpack_require<ProviderInternalsLazy[typeof key]>(key);
                                     })();
                                     const useMailSettingsModule = (() => {
@@ -82,7 +82,7 @@ export const resolveProviderInternals = async (): Promise<ProviderInternals> => 
                                         return webpack_require<ProviderInternalsLazy[typeof key]>(key);
                                     })();
                                     const getDecryptedAttachmentModule = (() => {
-                                        const key = "./src/app/helpers/attachment/attachmentLoader.ts";
+                                        const key = "../../packages/mail-message/src/helpers/attachment/attachmentLoader.ts";
                                         return webpack_require<ProviderInternalsLazy[typeof key]>(key);
                                     })();
 

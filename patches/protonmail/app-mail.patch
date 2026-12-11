@@ -1,40 +1,56 @@
+diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
+index b18e8536d6..a68b5c6c6e 100644
+--- a/pnpm-workspace.yaml
++++ b/pnpm-workspace.yaml
+@@ -1,15 +1,9 @@
+ packages:
+-    - applications/*
+-    - ci/bin/update-chargebee-iframe
+-    - applications/pass-desktop/native
++    - applications/mail
+     - packages/*
+     - packages/lumo-ui/storybook
+     - packages/wasm/*
+     - packages/pass/docs/starlight
+-    - tests
+-    - tests/mail-composer
+-    - tests/mail-renderer
+-    - tests/packages/*
+     - utilities/*
+
+ # Each workspace declares the type packages it uses. Most list node and webpack-env in
+--
+
 diff --git a/package.json b/package.json
-index 1ebe6c6f35..e1b5c4b4d6 100644
+index 07240310ca..e4dbb0a19c 100644
 --- a/package.json
 +++ b/package.json
-@@ -3,8 +3,7 @@
-     "private": true,
-     "license": "GPL-3.0",
-     "workspaces": [
--        "applications/*",
--        "applications/pass-desktop/native",
-+        "applications/mail",
-         "packages/*",
-         "packages/wasm/*",
-         "packages/pass/docs/starlight",
+@@ -6,11 +6,8 @@
+         "app-versions": "bash utilities/app-versions/app-versions.sh",
+         "check:branch": "node utilities/repo-rules/src/branch-check/run.ts",
+         "check:constraints": "node utilities/repo-rules/src/workspace-constraints/run.ts",
+-        "config-app": "(packages/config/install 2>/dev/null) || true",
+         "create-atom": "pnpm --filter @proton/atoms run create-atom",
+         "drive:test-index:staged": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/drive/tools/tests-mapping/test-index.ts --staged",
+-        "preinstall": "node --experimental-strip-types utilities/repo-rules/src/enforce-pnpm/run.ts",
+-        "postinstall": "is-ci || (husky; pnpm run config-app)",
+         "knip": "knip",
+         "knip:staged": "node utilities/repo-rules/src/knip-staged/run.ts",
+         "nyc": "npx nyc",
 --
 
 diff --git a/applications/mail/package.json b/applications/mail/package.json
-index ba47fc9775..3bb78231b3 100644
+index b75fa3b451..8435612113 100644
 --- a/applications/mail/package.json
 +++ b/applications/mail/package.json
 @@ -6,7 +6,6 @@
      "author": "",
      "scripts": {
-         "analyze": "yarn build:web --analyze",
+         "analyze": "pnpm run build:web --analyze",
 -        "build:web": "cross-env NODE_ENV=production TS_NODE_PROJECT=\"../../tsconfig.webpack.json\" proton-pack build --appMode=sso",
-         "check-types": "tsc",
-         "i18n:extract:web": "proton-i18n extract",
-         "i18n:getlatest": "proton-i18n upgrade",
-@@ -44,7 +43,6 @@
-         "@proton/pass": "workspace:^",
-         "@proton/payments": "workspace:^",
-         "@proton/polyfill": "workspace:^",
--        "@proton/proton-foundation-search": "2.0.0",
-         "@proton/react-redux-store": "workspace:^",
-         "@proton/redux-shared-store": "workspace:^",
-         "@proton/redux-shared-store-types": "workspace:^",
---
+         "check:types": "tsc --checkers 1",
+         "format:check": "oxfmt --check \"src/app/**/*.{ts,tsx,js,scss,css,json,md}\"",
+         "format:write": "oxfmt --write \"src/app/**/*.{ts,tsx,js,scss,css,json,md}\"",
 
 diff --git a/applications/mail/src/app/index.tsx b/applications/mail/src/app/index.tsx
 index b4d841c7cd..96d2b5c9b4 100644
@@ -120,36 +136,6 @@ index 6213af01e0..456adeefe3 100644
  });
 --
 
-diff --git a/packages/mail/store/messages/messagesTypes.ts b/packages/mail/store/messages/messagesTypes.ts
-index 409ff52c4c..f8ea946a6a 100644
---- a/packages/mail/store/messages/messagesTypes.ts
-+++ b/packages/mail/store/messages/messagesTypes.ts
-@@ -20,12 +20,12 @@ export interface OutsideKey {
-
- export interface PublicPrivateKey {
-     type: 'publicPrivate';
--    decryptionKeys: PrivateKeyReference[];
-+    /*<electron-mail-mark>*/decryptionKeys: PrivateKeyReference[];/*</electron-mail-mark>*/
-     encryptionKey: PrimaryAddressKeyForEncryption;
-     signingKeys: PrimaryAddressKeysForSigning;
- }
-
--export type MessageKeys = PublicPrivateKey | OutsideKey;
-+/*<electron-mail-mark>*/export type MessageKeys = PublicPrivateKey | OutsideKey;/*</electron-mail-mark>*/
-
- export interface MessageErrors {
-     network?: Error[];
-@@ -101,7 +101,7 @@ export interface MessageVerification {
-     /**
-      * Verifying keys, if any
-      */
--    verifyingKeys: PublicKeyReference[] | undefined;
-+    /*<electron-mail-mark>*/verifyingKeys: PublicKeyReference[] | undefined;/*</electron-mail-mark>*/
- }
-
- export interface AbstractMessageImage {
---
-
 diff --git a/packages/shared/lib/api/messages.ts b/packages/shared/lib/api/messages.ts
 index 50a1bd0b27..af00b9eed3 100644
 --- a/packages/shared/lib/api/messages.ts
@@ -212,59 +198,6 @@ index 586ed6f9f6..2cea49ec1d 100644
              <MailToolbar placement="list" actions={actions} elementsData={elementsData} />
 --
 
-diff --git a/applications/mail/src/app/helpers/attachment/attachmentLoader.ts b/applications/mail/src/app/helpers/attachment/attachmentLoader.ts
-index 92c8a131f2..dd3593d6e9 100644
---- a/applications/mail/src/app/helpers/attachment/attachmentLoader.ts
-+++ b/applications/mail/src/app/helpers/attachment/attachmentLoader.ts
-@@ -55,6 +55,7 @@ export const getRequest = ({ ID = '' }: Attachment = {}, api: Api, messageKeys:
-     return api(getAttachment(ID));
- };
-
-+/* <electron-mail-mark> 1) track signature/args 2) track "verification" props use ("verifyingKeys" prop only at the moment) */
- export const getDecryptedAttachment = async (
-     attachment: Attachment,
-     verification: MessageVerification | undefined,
-@@ -72,12 +73,12 @@ export const getDecryptedAttachment = async (
-                 encryptedBinary,
-                 sessionKey,
-                 attachment.Signature,
--                verification?.verifyingKeys
-+                verification?.verifyingKeys // tracking that only "verifyingKeys" prop is used from "verification"
-             );
-
-             const verificationStatus = getVerificationStatusFromKeys(
-                 decryptedAttachment,
--                verification?.verifyingKeys || []
-+                verification?.verifyingKeys || [] // tracking that only "verifyingKeys" prop is used from "verification"
-             );
-
-             return {
-@@ -116,6 +117,7 @@ export const getDecryptedAttachment = async (
-         throw newError;
-     }
- };
-+/* </electron-mail-mark> */
-
- export const getAndVerifyAttachment = async (
-     attachment: Attachment = {},
-
-diff --git a/applications/mail/src/app/hooks/contact/useContacts.ts b/applications/mail/src/app/hooks/contact/useContacts.ts
-index 18737e3e35..7f542185b7 100644
---- a/applications/mail/src/app/hooks/contact/useContacts.ts
-+++ b/applications/mail/src/app/hooks/contact/useContacts.ts
-@@ -8,9 +8,11 @@ import {
-     recipientsLabelCache,
- } from '../../store/contacts/contactsSelectors';
-
-+/* <electron-mail-mark> */
- export const useContactsMap = () => {
-     return useMailSelector(contactsMap);
- };
-+/* </electron-mail-mark> */
-
- export const useContactGroupsMap = () => {
-     return useMailSelector(contactGroupsMap);
-
 diff --git a/packages/shared/lib/interfaces/VerificationPreferences.ts b/packages/shared/lib/interfaces/VerificationPreferences.ts
 index 090195038b..199317aba7 100644
 --- a/packages/shared/lib/interfaces/VerificationPreferences.ts
@@ -295,16 +228,16 @@ index 4cd78b7246..269d162a57 100644
 +    contactEmailsMap?: { [email: string]: ContactEmail | undefined }; // track signature: contactEmailsMap
  }) => Promise<VerificationPreferences>;
 
-diff --git a/applications/mail/src/app/helpers/message/messageDecrypt.ts b/applications/mail/src/app/helpers/message/messageDecrypt.ts
-index 14478eb4c3..70ca64a69a 100644
---- a/applications/mail/src/app/helpers/message/messageDecrypt.ts
-+++ b/applications/mail/src/app/helpers/message/messageDecrypt.ts
-@@ -87,11 +87,11 @@ const decryptMimeMessage = async (
+diff --git a/packages/mail-message/src/helpers/message/messageDecrypt.ts b/packages/mail-message/src/helpers/message/messageDecrypt.ts
+index 2304521a26..7ece7b818f 100644
+--- a/packages/mail-message/src/helpers/message/messageDecrypt.ts
++++ b/packages/mail-message/src/helpers/message/messageDecrypt.ts
+@@ -106,11 +106,11 @@ const decryptMimeMessage = async (
   * It will be done separately when public keys will be ready
   */
  export const decryptMessage = async (
--    message: Message,
-+    message: Message, // electron-mail-mark
+-    message: Message | BatchMessageWithDecodedBodyAndFlags,
++    message: Message | BatchMessageWithDecodedBodyAndFlags, // electron-mail-mark
      privateKeys: PrivateKeyReference[],
 -    onUpdateAttachment?: (ID: string, attachment: DecryptedAttachment) => void,
 -    password?: string
@@ -315,34 +248,42 @@ index 14478eb4c3..70ca64a69a 100644
      if (isMIME(message)) {
          return decryptMimeMessage(message, privateKeys, onUpdateAttachment);
      }
-diff --git a/packages/mail/store/messages/messagesTypes.ts b/packages/mail/store/messages/messagesTypes.ts
-index ec54ec763b..20fd678671 100644
---- a/packages/mail/store/messages/messagesTypes.ts
-+++ b/packages/mail/store/messages/messagesTypes.ts
-@@ -39,12 +39,12 @@ export interface MessageErrors {
- }
-
- export interface DecryptMessageResult {
--    decryptedBody: string;
-+    decryptedBody: string; // electron-mail-mark
-     decryptedRawContent: Uint8Array<ArrayBuffer>;
-     attachments?: Attachment[];
--    decryptedSubject?: string;
-+    decryptedSubject?: string; // electron-mail-mark
-     signature?: Uint8Array<ArrayBuffer>;
--    errors?: MessageErrors;
-+    errors?: MessageErrors; // electron-mail-mark
-     mimetype?: MIME_TYPES;
- }
-
 --
 
+diff --git a/packages/mail-composer/src/components/editor/rooster/hooks/useInitRooster.ts b/packages/mail-composer/src/components/editor/rooster/hooks/useInitRooster.ts
+index 5032026d7b..17bebd74e1 100644
+--- a/packages/mail-composer/src/components/editor/rooster/hooks/useInitRooster.ts
++++ b/packages/mail-composer/src/components/editor/rooster/hooks/useInitRooster.ts
+@@ -64,7 +64,9 @@ const useInitRooster = ({
+
+     const initRooster = useCallback(async () => {
+         const iframe = iframeRef.current as HTMLIFrameElement;
++        /* <electron-mail-mark> */
+         const iframeDocument = iframe.contentWindow?.document as Document;
++        /* </electron-mail-mark> */
+
+         /**
+          * Disable Dark Reader on the composer iframe to avoid sending censored emails
+@@ -138,6 +140,13 @@ const useInitRooster = ({
+
+         onReady(actions);
+
++        window.dispatchEvent(
++            new CustomEvent(
++                'electron-mail:packages/mail-composer/src/components/editor/rooster/hooks/useInitRooster.ts:useInitRooster:onReady',
++                { detail: { iframeDocument } },
++            ),
++        );
++
+         return editor;
+     }, []);
+
 diff --git a/applications/mail/src/app/hooks/message/useGetMessageKeys.ts b/applications/mail/src/app/hooks/message/useGetMessageKeys.ts
-index 6360a876f1..e0c9287e45 100644
+index cc7255b4f2..94720ef0bd 100644
 --- a/applications/mail/src/app/hooks/message/useGetMessageKeys.ts
 +++ b/applications/mail/src/app/hooks/message/useGetMessageKeys.ts
-@@ -7,7 +7,7 @@ import type { Message } from '@proton/shared/lib/interfaces/mail/Message';
- export type GetMessageKeys = (message: Pick<Message, 'AddressID'>) => Promise<PublicPrivateKey>;
+@@ -6,7 +6,7 @@ import type { Message } from '@proton/shared/lib/interfaces/mail/Message';
+
  export type UseGetMessageKeys = () => GetMessageKeys;
 
 -export const useGetMessageKeys: UseGetMessageKeys = () => {
@@ -383,34 +324,6 @@ index 62cc8ee6bf..533ea5d5a1 100644
 
  export default useAuthentication;
 
-diff --git a/packages/components/components/editor/rooster/hooks/useInitRooster.ts b/packages/components/components/editor/rooster/hooks/useInitRooster.ts
-index f092dd0201..f42ecbc0b4 100644
---- a/packages/components/components/editor/rooster/hooks/useInitRooster.ts
-+++ b/packages/components/components/editor/rooster/hooks/useInitRooster.ts
-@@ -56,7 +56,9 @@ const useInitRooster = ({
-
-     const initRooster = useCallback(async () => {
-         const iframe = iframeRef.current as HTMLIFrameElement;
-+        /* <electron-mail-mark> */
-         const iframeDocument = iframe.contentWindow?.document as Document;
-+        /* </electron-mail-mark> */
-
-         /**
-          * Disable Dark Reader on the composer iframe to avoid sending censored emails
-@@ -125,6 +127,13 @@ const useInitRooster = ({
-
-         onReady(actions);
-
-+        window.dispatchEvent(
-+            new CustomEvent(
-+                'electron-mail:packages/components/components/editor/rooster/hooks/useInitRooster.ts:useInitRooster:onReady',
-+                { detail: { iframeDocument } },
-+            ),
-+        );
-+
-         return editor;
-     }, []);
-
 diff --git a/packages/app-context/useCache.ts b/packages/app-context/useCache.ts
 index de10f04a11..15252046d2 100644
 --- a/packages/app-context/useCache.ts
@@ -432,42 +345,64 @@ index de10f04a11..15252046d2 100644
 +}; /* </electron-mail-mark> */
 --
 
-diff --git a/applications/mail/src/app/helpers/url.ts b/applications/mail/src/app/helpers/url.ts
-index 2aaa779d3..487f54ff3 100644
---- a/applications/mail/src/app/helpers/url.ts
-+++ b/applications/mail/src/app/helpers/url.ts
-@@ -91,16 +91,5 @@ export const mailtoParser = (mailto: string): PartialMessageState => {
+diff --git a/packages/shared/lib/interfaces/MailSettings.ts b/packages/shared/lib/interfaces/MailSettings.ts
+index d7d70c1d0c..565a2601aa 100644
+--- a/packages/shared/lib/interfaces/MailSettings.ts
++++ b/packages/shared/lib/interfaces/MailSettings.ts
+@@ -50,7 +50,7 @@ export interface MailSettings {
+     ComposerMode: COMPOSER_MODE;
+     MessageButtons: MESSAGE_BUTTONS;
+     ShowMoved: number;
+-    ViewMode: VIEW_MODE;
++    ViewMode: VIEW_MODE; // track "ViewMode" prop
+     ViewLayout: VIEW_LAYOUT;
+     SwipeLeft: SWIPE_ACTION; // default 3
+     SwipeRight: SWIPE_ACTION; // default 0
+
+diff --git a/applications/mail/src/app/components/assistant/AssistantIframe.tsx b/applications/mail/src/app/components/assistant/AssistantIframe.tsx
+index d1788b05c0..2f392dea49 100644
+--- a/applications/mail/src/app/components/assistant/AssistantIframe.tsx
++++ b/applications/mail/src/app/components/assistant/AssistantIframe.tsx
+@@ -1,24 +1,5 @@
+-import { c } from 'ttag';
+-
+-import { getAssistantIframeURL } from '@proton/llm/lib/helpers';
+-import { useAssistant } from '@proton/llm/lib/hooks/useAssistant';
+-
+ const AssistantIframe = () => {
+-    const { canShowAssistant } = useAssistant();
+-
+-    if (!canShowAssistant) {
+-        return null;
+-    }
+-
+-    return (
+-        <iframe
+-            className="hidden"
+-            id="assistant-iframe"
+-            title={c('Info').t`writing assistant iframe`}
+-            src={getAssistantIframeURL()}
+-            tabIndex={-1}
+-        />
+-    );
++    return null;
  };
 
- export const registerMailToProtocolHandler = () => {
--    if ('registerProtocolHandler' in navigator) {
--        try {
--            navigator.registerProtocolHandler(
--                'mailto',
--                `${window.location.origin}${MAILTO_PROTOCOL_HANDLER_PATH}`,
--                // @ts-expect-error third arg is still recommended (cf. https://developer.mozilla.org/en-US/docs/Web/API/Navigator/registerProtocolHandler)
--                'ProtonMail'
--            );
--        } catch (e: any) {
--            console.error(e);
--        }
--    }
-+    // NOOP
- };
+ export default AssistantIframe;
 
 diff --git a/applications/mail/src/app/components/drawer/MailQuickSettings.tsx b/applications/mail/src/app/components/drawer/MailQuickSettings.tsx
-index d03bb18992..48338b94ec 100644
+index 2df1a536d9..afa6ef0321 100644
 --- a/applications/mail/src/app/components/drawer/MailQuickSettings.tsx
 +++ b/applications/mail/src/app/components/drawer/MailQuickSettings.tsx
-@@ -62,7 +62,6 @@ import { useCanReplayOnboarding } from '../../hooks/useCanReplayOnboarding';
+@@ -63,7 +63,6 @@ import { useCanReplayOnboarding } from '../../hooks/useCanReplayOnboarding';
  import { CategoriesQuickSettings } from '../categoryView/CategoriesQuickSettings';
  import { MailDebugButton } from '../debug/MailDebugButton';
  import ClearBrowserDataModal from '../header/ClearBrowserDataModal';
 -import MailDefaultHandlerModal from '../header/MailDefaultHandlerModal';
-
- interface QuickSettingsSelectOption {
-     value: any;
-@@ -462,7 +461,6 @@ const MailQuickSettings = () => {
+ import OneTimeCodeQuickSettings from '../onetimecode/OneTimeCodeQuickSettings';
+ import LumoInMailToggle from './LumoInMailToggle';
+ import LumoModelSetting from './LumoModelSetting';
+@@ -478,7 +477,6 @@ const MailQuickSettings = () => {
              </QuickSettingsButtonSection>
 
              {ElectronDefaultAppPrompt}
@@ -475,7 +410,6 @@ index d03bb18992..48338b94ec 100644
              <ClearBrowserDataModal {...clearBrowserDataProps} />
              <MailShortcutsModal {...mailShortcutsProps} />
              <KeyTransparencyDetailsModal {...keyTransparencyDetailsModalProps} />
---
 
 diff --git a/applications/mail/src/app/components/header/MailDefaultHandlerModal.tsx b/applications/mail/src/app/components/header/MailDefaultHandlerModal.tsx
 deleted file mode 100644
@@ -527,47 +461,101 @@ index 59806648ea..0000000000
 -
 -export default MailDefaultHandlerModal;
 
-diff --git a/packages/shared/lib/interfaces/MailSettings.ts b/packages/shared/lib/interfaces/MailSettings.ts
-index d7d70c1d0c..565a2601aa 100644
---- a/packages/shared/lib/interfaces/MailSettings.ts
-+++ b/packages/shared/lib/interfaces/MailSettings.ts
-@@ -50,7 +50,7 @@ export interface MailSettings {
-     ComposerMode: COMPOSER_MODE;
-     MessageButtons: MESSAGE_BUTTONS;
-     ShowMoved: number;
--    ViewMode: VIEW_MODE;
-+    ViewMode: VIEW_MODE; // track "ViewMode" prop
-     ViewLayout: VIEW_LAYOUT;
-     SwipeLeft: SWIPE_ACTION; // default 3
-     SwipeRight: SWIPE_ACTION; // default 0
 
-diff --git a/applications/mail/src/app/components/assistant/AssistantIframe.tsx b/applications/mail/src/app/components/assistant/AssistantIframe.tsx
-index 5a68c1fd67..2f392dea49 100644
---- a/applications/mail/src/app/components/assistant/AssistantIframe.tsx
-+++ b/applications/mail/src/app/components/assistant/AssistantIframe.tsx
-@@ -1,23 +1,5 @@
--import { c } from 'ttag';
--
--import { getAssistantIframeURL, useAssistant } from '@proton/llm/lib';
--
- const AssistantIframe = () => {
--    const { canShowAssistant } = useAssistant();
--
--    if (!canShowAssistant) {
--        return null;
--    }
--
--    return (
--        <iframe
--            className="hidden"
--            id="assistant-iframe"
--            title={c('Info').t`writing assistant iframe`}
--            src={getAssistantIframeURL()}
--            tabIndex={-1}
--        />
--    );
-+    return null;
+diff --git a/packages/mail-message/src/helpers/attachment/attachmentLoader.ts b/packages/mail-message/src/helpers/attachment/attachmentLoader.ts
+index 6e1e9bdb30..fcfb2aa972 100644
+--- a/packages/mail-message/src/helpers/attachment/attachmentLoader.ts
++++ b/packages/mail-message/src/helpers/attachment/attachmentLoader.ts
+@@ -57,6 +57,7 @@ export const getRequest = ({ ID = '' }: Attachment = {}, api: Api, messageKeys:
+     return api(getAttachment(ID));
  };
 
- export default AssistantIframe;
---
++/* <electron-mail-mark> 1) track signature/args 2) track "verification" props use ("verifyingKeys" prop only at the moment) */
+ export const getDecryptedAttachment = async (
+     attachment: Attachment,
+     verification: MessageVerification | undefined,
+@@ -74,12 +75,12 @@ export const getDecryptedAttachment = async (
+                 encryptedBinary,
+                 sessionKey,
+                 attachment.Signature,
+-                verification?.verifyingKeys
++                verification?.verifyingKeys // tracking that only "verifyingKeys" prop is used from "verification"
+             );
+
+             const verificationStatus = getVerificationStatusFromKeys(
+                 decryptedAttachment,
+-                verification?.verifyingKeys || []
++                verification?.verifyingKeys || [] // tracking that only "verifyingKeys" prop is used from "verification"
+             );
+
+             return {
+@@ -118,6 +119,7 @@ export const getDecryptedAttachment = async (
+         throw newError;
+     }
+ };
++/* </electron-mail-mark> */
+
+ export const getAndVerifyAttachment = async (
+     attachment: Attachment = {},
+
+diff --git a/packages/mail-message/src/hooks/contact/useContacts.ts b/packages/mail-message/src/hooks/contact/useContacts.ts
+index 854cd464eb..9630f0d47e 100644
+--- a/packages/mail-message/src/hooks/contact/useContacts.ts
++++ b/packages/mail-message/src/hooks/contact/useContacts.ts
+@@ -11,9 +11,11 @@ import type { ContactsStoreState } from '../../store/contacts/contactsTypes';
+
+ const useContactsSelector = baseUseSelector.withTypes<ContactsStoreState>();
+
++/* <electron-mail-mark> */
+ export const useContactsMap = () => {
+     return useContactsSelector(contactsMap);
+ };
++/* </electron-mail-mark> */
+
+ export const useContactGroupsMap = () => {
+     return useContactsSelector(contactGroupsMap);
+
+diff --git a/packages/mail-message/src/store/messages/messagesTypes.ts b/packages/mail-message/src/store/messages/messagesTypes.ts
+index d35cc82e62..ddc71b2bb5 100644
+--- a/packages/mail-message/src/store/messages/messagesTypes.ts
++++ b/packages/mail-message/src/store/messages/messagesTypes.ts
+@@ -28,12 +28,12 @@ export interface OutsideKey {
+
+ export interface PublicPrivateKey {
+     type: 'publicPrivate';
+-    decryptionKeys: PrivateKeyReference[];
++    /*<electron-mail-mark>*/decryptionKeys: PrivateKeyReference[];/*</electron-mail-mark>*/
+     encryptionKey: PrimaryAddressKeyForEncryption;
+     signingKeys: PrimaryAddressKeysForSigning;
+ }
+
+-export type MessageKeys = PublicPrivateKey | OutsideKey;
++/*<electron-mail-mark>*/export type MessageKeys = PublicPrivateKey | OutsideKey;/*</electron-mail-mark>*/
+
+ export type GetMessageKeys = (message: Pick<Message, 'AddressID'>) => Promise<PublicPrivateKey>;
+
+@@ -46,12 +46,12 @@ export interface MessageErrors {
+ }
+
+ export interface DecryptMessageResult {
+-    decryptedBody: string;
++    decryptedBody: string; // electron-mail-mark
+     decryptedRawContent: Uint8Array<ArrayBuffer>;
+     attachments?: Attachment[];
+-    decryptedSubject?: string;
++    decryptedSubject?: string; // electron-mail-mark
+     signature?: Uint8Array<ArrayBuffer>;
+-    errors?: MessageErrors;
++    errors?: MessageErrors; // electron-mail-mark
+     mimetype?: MIME_TYPES;
+ }
+
+@@ -122,7 +122,7 @@ export interface MessageVerification {
+     /**
+      * Verifying keys, if any
+      */
+-    verifyingKeys: PublicKeyReference[] | undefined;
++    /*<electron-mail-mark>*/verifyingKeys: PublicKeyReference[] | undefined;/*</electron-mail-mark>*/
+ }
+
+ export interface AbstractMessageImage {

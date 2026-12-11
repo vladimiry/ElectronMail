@@ -75,10 +75,11 @@ export const initProviderApi = async (): Promise<ProviderApi> => {
                 async decryptMessage(message) {
                     const privateApi = await resolvePrivateApi();
                     const messageKeys = await privateApi.getMessageKeys(message);
-                    const decryptMessage = await internals["./src/app/helpers/message/messageDecrypt.ts"].value.decryptMessage(
-                        message,
-                        messageKeys.decryptionKeys,
-                    );
+                    const decryptMessage = await internals["../../packages/mail-message/src/helpers/message/messageDecrypt.ts"].value
+                        .decryptMessage(
+                            message,
+                            messageKeys.decryptionKeys,
+                        );
                     if (decryptMessage.errors) {
                         logger.error(decryptMessage.errors);
                         throw new Error("Failed to decrypt a message");

@@ -1,0 +1,327 @@
+diff --git a/packages/components/containers/payments/subscription/cancelSubscription/useStartCancellation.tsx b/packages/components/containers/payments/subscription/cancelSubscription/useStartCancellation.tsx
+index 55e81c4539..5afa12df79 100644
+--- a/packages/components/containers/payments/subscription/cancelSubscription/useStartCancellation.tsx
++++ b/packages/components/containers/payments/subscription/cancelSubscription/useStartCancellation.tsx
+@@ -4,7 +4,6 @@ import { useEntitlementCatalog } from '@proton/account/entitlementCatalog/hooks'
+ import { isManagedExternally } from '@proton/payments/core/subscription/helpers';
+ import type { Subscription } from '@proton/payments/core/subscription/interface';
+ import { getTrialInfoForSingleSubscription } from '@proton/payments/core/trials';
+-import { TelemetryAccountCancellationFlowFeedbackEvents } from '@proton/shared/lib/api/telemetry';
+ import type { APP_NAMES } from '@proton/shared/lib/constants';
+
+ import useModalState from '../../../../components/modalTwo/useModalState';
+@@ -13,7 +12,6 @@ import useCancellationFlow, { getCanUseCancellationReminder } from '../cancellat
+ import useCancellationTelemetry from '../cancellationFlow/useCancellationTelemetry';
+ import { useFeedbackFirstCancellationFlow } from '../cancellationFlowFeedbackFirst/hooks/useFeedbackFirstCancellationFlow';
+ import { getFeedbackFirstEligibility } from '../cancellationFlowFeedbackFirst/hooks/useFeedbackFirstEligibility';
+-import { useSendFeedbackFirstReport } from '../cancellationFlowFeedbackFirst/hooks/useFeedbackFirstTelemetry';
+ import { useCancelSubscriptionFlow } from './useCancelSubscriptionFlow';
+
+ export const useStartCancellation = ({ app }: { app: APP_NAMES }) => {
+@@ -23,7 +21,6 @@ export const useStartCancellation = ({ app }: { app: APP_NAMES }) => {
+         app,
+     });
+     const { startFlow: startFeedbackFirstFlow, modals: feedbackFirstModals } = useFeedbackFirstCancellationFlow();
+-    const sendFeedbackFirstReport = useSendFeedbackFirstReport();
+     const [entitlementCatalog, loadingEntitlementCatalog] = useEntitlementCatalog();
+     const [storeSubscription, setStoreSubscription] = useState<Subscription>();
+     const [inAppPurchaseModalProps, setInAppPurchaseModalOpen, renderInAppPurchaseModal] = useModalState();
+@@ -39,7 +36,6 @@ export const useStartCancellation = ({ app }: { app: APP_NAMES }) => {
+             void cancelSubscription({ subscription });
+         } else if (hasB2BAccess || hasB2CAccess) {
+             startFeedbackFirstFlow(subscription);
+-            sendFeedbackFirstReport(subscription, TelemetryAccountCancellationFlowFeedbackEvents.startCancellation);
+         } else if (getCanUseCancellationReminder(subscription)) {
+             redirectToCancellationFlow(subscription);
+             sendStartCancellationSectionReport();
+
+diff --git a/packages/shared/lib/helpers/metrics.ts b/packages/shared/lib/helpers/metrics.ts
+index 137eba6dcb..ee5c497088 100644
+--- a/packages/shared/lib/helpers/metrics.ts
++++ b/packages/shared/lib/helpers/metrics.ts
+@@ -1,7 +1,4 @@
+-import { getSilentApi } from '../api/helpers/customConfig';
+-import { metrics } from '../api/metrics';
+ import type { TelemetryReport } from '../api/telemetry';
+-import { sendMultipleTelemetryData } from '../api/telemetry';
+ import type { METRICS_LOG } from '../constants';
+ import { SECOND } from '../constants';
+ import type { Api } from '../interfaces/Api';
+@@ -15,11 +12,6 @@ import { BatchQueue } from './batchQueue';
+ import { getAccountAgeForDimension, getCycleForDimension } from './metrics.helpers';
+ import { wait } from './promise';
+
+-// Make the metrics false by default to avoid (rare) cases where we could have sendMetricReport or sendTelemetryReport
+-// before setting this metricsEnabled value with the user setting.
+-// In that scenario we would send something but the user might not want this.
+-let metricsEnabled = false;
+-
+ /**
+  * Delay an operation by a random number of seconds between 1 second and the specified
+  * number of seconds. If none is provided, the default is 180 seconds, i.e. 3 minutes
+@@ -31,17 +23,7 @@ export const randomDelay = async (delayInSeconds: number = 180) => {
+ /**
+  * Send metrics report (/metrics endpoint)
+  */
+-export const sendMetricsReport = async (api: Api, Log: METRICS_LOG, Title?: string, Data?: any) => {
+-    if (!metricsEnabled) {
+-        return;
+-    }
+-    // We delay sending the metrics report because this helper is used in some privacy-sensitive
+-    // use-cases, e.g. encrypted search, in which we don't want the server to be able to use the
+-    // metric report as a distinguisher to correlate user actions, e.g. performing an encrypted
+-    // search and fetching an email shortly after
+-    await randomDelay();
+-    void api(metrics({ Log, Title, Data }));
+-};
++export const sendMetricsReport = async (api: Api, Log: METRICS_LOG, Title?: string, Data?: any) => {};
+
+ interface SendTelemetryReportArgs extends TelemetryReport {
+     api: Api;
+@@ -72,42 +54,7 @@ export const sendTelemetryReport = async ({
+     silence = true,
+     delay,
+     flushImmediately = false,
+-}: SendTelemetryReportArgs) => {
+-    if (!metricsEnabled) {
+-        return;
+-    }
+-
+-    const possiblySilentApi = silence ? getSilentApi(api) : api;
+-
+-    try {
+-        if (delay) {
+-            // We delay sending the metrics report because this helper is used in some privacy-sensitive
+-            // use-cases, e.g. encrypted search, in which we don't want the server to be able to use the
+-            // metric report as a distinguisher to correlate user actions, e.g. performing an encrypted
+-            // search and fetching an email shortly after
+-            await randomDelay();
+-        }
+-
+-        const telemetryReport: TelemetryReport = { measurementGroup, event, values, dimensions };
+-
+-        if (!telemetryReportsBatchQueue.hasFlushCallback()) {
+-            telemetryReportsBatchQueue.setFlushCallback(async (reports: TelemetryReport[]) => {
+-                await possiblySilentApi(
+-                    sendMultipleTelemetryData({
+-                        reports,
+-                    })
+-                );
+-            });
+-        }
+-
+-        telemetryReportsBatchQueue.add(telemetryReport);
+-        if (flushImmediately) {
+-            telemetryReportsBatchQueue.flush();
+-        }
+-    } catch {
+-        // fail silently
+-    }
+-};
++}: SendTelemetryReportArgs) => {};
+
+ interface SendTelemetryReportWithBaseDimensionArgs extends SendTelemetryReportArgs {
+     api: Api;
+@@ -174,20 +121,7 @@ export const sendTelemetryReportWithBaseDimensions = async ({
+     dimensions,
+     delay,
+     silence = true,
+-}: SendTelemetryReportWithBaseDimensionArgs) => {
+-    void sendTelemetryReport({
+-        api,
+-        measurementGroup,
+-        event,
+-        values,
+-        silence,
+-        dimensions: {
+-            ...dimensions,
+-            ...getBaseTelemetryDimensions({ user, subscription, userSettings }),
+-        },
+-        delay,
+-    });
+-};
++}: SendTelemetryReportWithBaseDimensionArgs) => {};
+
+ interface SendMultipleTelemetryReportsArgs {
+     api: Api;
+@@ -202,20 +136,6 @@ export const sendMultipleTelemetryReports = async ({
+     api,
+     reports,
+     silence = true,
+-}: SendMultipleTelemetryReportsArgs) => {
+-    const possiblySilentApi = silence ? getSilentApi(api) : api;
+-
+-    if (!metricsEnabled) {
+-        return;
+-    }
++}: SendMultipleTelemetryReportsArgs) => {};
+
+-    try {
+-        void (await possiblySilentApi(sendMultipleTelemetryData({ reports })));
+-    } catch {
+-        // fail silently
+-    }
+-};
+-
+-export const setMetricsEnabled = (enabled: boolean) => {
+-    metricsEnabled = enabled;
+-};
++export const setMetricsEnabled = (enabled: boolean) => {};
+--
+
+diff --git a/packages/components/containers/payments/subscription/cancellationFlowFeedbackFirst/FeedbackFirstCancellation.tsx b/packages/components/containers/payments/subscription/cancellationFlowFeedbackFirst/FeedbackFirstCancellation.tsx
+index b06ad5ce8b..c9cb9f4a15 100644
+--- a/packages/components/containers/payments/subscription/cancellationFlowFeedbackFirst/FeedbackFirstCancellation.tsx
++++ b/packages/components/containers/payments/subscription/cancellationFlowFeedbackFirst/FeedbackFirstCancellation.tsx
+@@ -22,7 +22,6 @@ import { MissingFeatureContent } from './content/MissingFeatureContent';
+ import { OfferContent } from './content/OfferContent';
+ import { TemporaryNeedContent } from './content/TemporaryNeedContent';
+ import { useCancellationOffer } from './hooks/useCancellationOffer';
+-import { useFeedbackFirstTelemetry } from './hooks/useFeedbackFirstTelemetry';
+
+ import './FeedbackFirstCancellation.scss';
+
+@@ -50,9 +49,6 @@ export const FeedbackFirstCancellation = ({ subscription, onCancelled, ...modalP
+     const offerData = useCancellationOffer(subscription);
+     const { cancelSubscriptionRenewal } = useCancelRenewal();
+
+-    const { sendFeedbackReport, sendSecondStepReport, sendConfirmCancellation, sendManagedExternally } =
+-        useFeedbackFirstTelemetry(subscription);
+-
+     const closeModal = () => {
+         modalProps.onClose?.();
+     };
+@@ -93,17 +89,14 @@ export const FeedbackFirstCancellation = ({ subscription, onCancelled, ...modalP
+
+         const reason = result.Reason as SUBSCRIPTION_CANCELLATION_REASONS;
+         setStep(getNextStepFromFeedback(reason));
+-        sendFeedbackReport(result);
+     };
+
+     const handleContinueToConfirm = () => {
+         setStep(CANCELLATION_STEPS.CONFIRM);
+-        sendSecondStepReport(feedback);
+     };
+
+     const handleConfirmCancellation = async () => {
+         if (isManagedExternally(subscription)) {
+-            sendManagedExternally();
+             setStep(CANCELLATION_STEPS.MANAGED_EXTERNALLY);
+             return;
+         }
+@@ -113,7 +106,6 @@ export const FeedbackFirstCancellation = ({ subscription, onCancelled, ...modalP
+             feedback ?? { Reason: '', Feedback: '', ReasonDetails: '', Context: 'mail' },
+             false
+         );
+-        sendConfirmCancellation();
+
+         closeModal();
+         onCancelled();
+
+
+diff --git a/packages/components/containers/payments/subscription/cancellationFlowFeedbackFirst/hooks/useFeedbackFirstTelemetry.tsx b/packages/components/containers/payments/subscription/cancellationFlowFeedbackFirst/hooks/useFeedbackFirstTelemetry.tsx
+deleted file mode 100644
+index e2a285d7a8..0000000000
+--- a/packages/components/containers/payments/subscription/cancellationFlowFeedbackFirst/hooks/useFeedbackFirstTelemetry.tsx
++++ /dev/null
+@@ -1,100 +0,0 @@
+-import { useUser } from '@proton/account/user/hooks';
+-import { useUserSettings } from '@proton/account/userSettings/hooks';
+-import { useSilentApi } from '@proton/app-context/useSilentApi';
+-import type { Subscription } from '@proton/payments/core/subscription/interface';
+-import {
+-    TelemetryAccountCancellationFlowFeedbackEvents,
+-    type TelemetryEvents,
+-    TelemetryMeasurementGroups,
+-    sendTelemetryData,
+-} from '@proton/shared/lib/api/telemetry';
+-import { getBaseTelemetryDimensions } from '@proton/shared/lib/helpers/metrics';
+-
+-import { SUBSCRIPTION_CANCELLATION_REASONS } from '../../content/FeedbackDowngradeContent';
+-import type { FeedbackDowngradeFormData } from '../../content/interface';
+-
+-const serviceProviderMap: Record<string, string> = {
+-    'Microsoft 365': 'microsoft365',
+-    'Google Workspace': 'googleWorkspace',
+-    Gmail: 'gmail',
+-    Outlook: 'outlook',
+-    Yahoo: 'yahoo',
+-    Other: 'other',
+-};
+-
+-const getOtherServiceProvider = (feedback: FeedbackDowngradeFormData) => {
+-    return serviceProviderMap[feedback.ReasonDetails] || 'other';
+-};
+-
+-const SKIPPED_CANCELLATION_REASON = 'SKIPPED';
+-
+-const getCancellationReason = (feedback: FeedbackDowngradeFormData) => {
+-    return feedback.Reason || SKIPPED_CANCELLATION_REASON;
+-};
+-
+-export const useSendFeedbackFirstReport = () => {
+-    const silentApi = useSilentApi();
+-    const [user] = useUser();
+-    const [userSettings] = useUserSettings();
+-
+-    return (subscription: Subscription, event: TelemetryEvents, dimensions?: Record<string, string>) => {
+-        void silentApi(
+-            sendTelemetryData({
+-                MeasurementGroup: TelemetryMeasurementGroups.accountCancellationFeedbackFirst,
+-                Event: event,
+-                Dimensions: {
+-                    ...dimensions,
+-                    couponCode: subscription.CouponCode || undefined,
+-                    feedbackFirstCancellationEnabled: 'true',
+-                    ...getBaseTelemetryDimensions({ user, subscription, userSettings }),
+-                },
+-            })
+-        );
+-    };
+-};
+-
+-export const useFeedbackFirstTelemetry = (subscription: Subscription) => {
+-    const sendFeedbackFirstReport = useSendFeedbackFirstReport();
+-    const sendReport = (event: TelemetryEvents, dimensions?: Record<string, string>) =>
+-        sendFeedbackFirstReport(subscription, event, dimensions);
+-
+-    const startCancellation = () => {
+-        sendReport(TelemetryAccountCancellationFlowFeedbackEvents.startCancellation);
+-    };
+-
+-    const sendFeedbackReport = (feedback: FeedbackDowngradeFormData) => {
+-        const cancellationReason = getCancellationReason(feedback);
+-
+-        const dimensions: Record<string, string> = { cancellationReason };
+-        if (cancellationReason === SUBSCRIPTION_CANCELLATION_REASONS.SWITCHING_TO_DIFFERENT_SERVICE) {
+-            dimensions.serviceProvider = getOtherServiceProvider(feedback);
+-        }
+-
+-        sendReport(TelemetryAccountCancellationFlowFeedbackEvents.feedbackStep, dimensions);
+-    };
+-
+-    const sendSecondStepReport = (feedback?: FeedbackDowngradeFormData) => {
+-        if (!feedback) {
+-            return;
+-        }
+-
+-        const cancellationReason = getCancellationReason(feedback);
+-        sendReport(TelemetryAccountCancellationFlowFeedbackEvents.secondStep, { cancellationReason });
+-    };
+-
+-    const sendConfirmCancellation = () => {
+-        sendReport(TelemetryAccountCancellationFlowFeedbackEvents.confirmCancellation);
+-    };
+-
+-    const sendManagedExternally = () => {
+-        sendReport(TelemetryAccountCancellationFlowFeedbackEvents.managedExternally);
+-    };
+-
+-    return {
+-        startCancellation,
+-        sendFeedbackReport,
+-        sendSecondStepReport,
+-        sendConfirmCancellation,
+-        sendManagedExternally,
+-    };
+-};

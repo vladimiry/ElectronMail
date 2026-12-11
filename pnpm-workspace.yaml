@@ -23,8 +23,8 @@ allowBuilds:
   'keytar': false
   'msgpackr-extract': false
   unrs-resolver: true
-updateConfig:
-  ignoreDependencies:
+update:
+  ignoreDeps:
     - '@types/node'
     - '@types/react'
     - 'bootstrap'

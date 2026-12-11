@@ -16,9 +16,9 @@ export type LazyKeys = StrictExclude<
         Keys,
         | "../../packages/components/hooks/useGetVerificationPreferences.ts"
         | "../../packages/mail/store/mailSettings/hooks.ts"
-        | "./src/app/helpers/attachment/attachmentLoader.ts"
+        | "../../packages/mail-message/src/helpers/attachment/attachmentLoader.ts"
         | "./src/app/hooks/message/useGetMessageKeys.ts"
-        | "./src/app/hooks/contact/useContacts.ts"
+        | "../../packages/mail-message/src/hooks/contact/useContacts.ts"
     >,
     never
 >;
@@ -60,7 +60,7 @@ export type ProviderInternals = AddInitializedProp<
     }
     & WrapToValueProp<
         & {
-            [K in StrictExtract<ImmediateKeys, "./src/app/helpers/message/messageDecrypt.ts">]: {
+            [K in StrictExtract<ImmediateKeys, "../../packages/mail-message/src/helpers/message/messageDecrypt.ts">]: {
                 // https://github.com/ProtonMail/WebClients/blob/6a18ff6f6b95c141a22adfeacb3a3ab00519e435/applications/mail/src/app/helpers/message/messageDecrypt.ts#L100
                 readonly decryptMessage: (
                     message: RestModel.Message,
@@ -143,14 +143,18 @@ export type ProviderInternalsLazy = AddInitializedProp<
             useGetMessageKeys: () => PrivateScope["getMessageKeys"];
         };
     }
-    & { [K in StrictExtract<LazyKeys, "./src/app/hooks/contact/useContacts.ts">]: {useContactsMap: () => PrivateScope["contactsMap"]} }
+    & {
+        [K in StrictExtract<LazyKeys, "../../packages/mail-message/src/hooks/contact/useContacts.ts">]: {
+            useContactsMap: () => PrivateScope["contactsMap"];
+        };
+    }
     & {
         [K in StrictExtract<LazyKeys, "../../packages/mail/store/mailSettings/hooks.ts">]: {
             useMailSettings: () => PrivateScope["mailSettings"];
         };
     }
     & {
-        [K in StrictExtract<LazyKeys, "./src/app/helpers/attachment/attachmentLoader.ts">]: {
+        [K in StrictExtract<LazyKeys, "../../packages/mail-message/src/helpers/attachment/attachmentLoader.ts">]: {
             getDecryptedAttachment: PrivateScope["getDecryptedAttachment"];
         };
     }

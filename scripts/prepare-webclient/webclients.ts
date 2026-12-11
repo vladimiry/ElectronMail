@@ -160,46 +160,12 @@ async function executeBuildFlow(
 
             await execShell(["git", ["reset", "--hard", tag], {cwd: repoDir}]);
 
-            {
-                // TODO drop "postinstall" script wiping logic when all referenced https://github.com/ProtonMail/WebClients/tags get updated
-                //      see https://github.com/ProtonMail/WebClients/issues/254 for details
-                const scriptCriteria = {key: "postinstall", value: "is-ci || (husky install; yarn run config-app)"} as const;
-                const packageJSONFileLocation = path.join(repoDir, "./package.json");
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-                const packageJSON: {scripts: Record<string, string>} = JSON.parse(fs.readFileSync(packageJSONFileLocation).toString());
-
-                if (
-                    Object.entries(packageJSON.scripts).some(([key, value]) => key === scriptCriteria.key && value === scriptCriteria.value)
-                ) {
-                    CONSOLE_LOG(`Dropping "${scriptCriteria.key}" script from the ${packageJSONFileLocation} file...`);
-                    delete packageJSON.scripts[scriptCriteria.key];
-                    fs.writeFileSync(packageJSONFileLocation, JSON.stringify(packageJSON, null, 2));
-                }
-            }
-
             // eslint-disable-next-line import-x/no-relative-parent-imports
             for (const patchFileName of (await import("../../patches/protonmail/meta.json", {with: {type: "json"}})).default[repoType]) {
                 await applyPatch({patchFile: path.join(CWD_ABSOLUTE_DIR, "./patches/protonmail", patchFileName), cwd: repoDir});
             }
 
-            if (process.env.CI) { // TODO drop "yarn install" hacks when executing on CI env
-                // hacks applied to avoid the following error:
-                //     eslint-disable-next-line max-len
-                //     YN0018: │ sieve.js@https://github.com/ProtonMail/sieve.js.git#commit=a09ab52092164af74278e77612a091e730e9b7e9: The remote archive doesn't match the expected checksum
-                // see https://github.com/yarnpkg/berry/issues/1142 and https://github.com/yarnpkg/berry/issues/1989 for details
-                await execShell(["yarn", ["cache", "clean", "--all"], {cwd: repoDir}]);
-                await execShell(["yarn", ["install"], {
-                    cwd: repoDir,
-                    env: {
-                        ...process.env,
-                        PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "1",
-                        YARN_CHECKSUM_BEHAVIOR: "update",
-                        YARN_ENABLE_IMMUTABLE_INSTALLS: "false",
-                    },
-                }]);
-            } else {
-                await execShell(["yarn", ["install", "--network-timeout", "100000"], {cwd: repoDir}], {printStdOut: true});
-            }
+            await execShell(["pnpm", ["install", "--frozen-lockfile"], {cwd: repoDir}], {printStdOut: true});
 
             for (
                 const patchFileName of // eslint-disable-next-line import-x/no-relative-parent-imports
@@ -262,8 +228,8 @@ async function executeBuildFlow(
                 await execShell(["npx", ["--no", "rimraf", repoDistDir]]);
 
                 {
-                    await execShell(["yarn", [
-                        "workspace",
+                    await execShell(["pnpm", [
+                        "--filter ",
                         repoType,
                         "run",
                         "proton-pack",

@@ -1,11 +1,11 @@
 # this makes it not to use "@proton/proton-foundation-search"
 
 diff --git a/applications/mail/src/app/helpers/cleanData.ts b/applications/mail/src/app/helpers/cleanData.ts
-index 7876f8cccf..de56697893 100644
+index e2490dfadf..596ddc1477 100644
 --- a/applications/mail/src/app/helpers/cleanData.ts
 +++ b/applications/mail/src/app/helpers/cleanData.ts
-@@ -2,8 +2,6 @@ import { deleteAssistantCachedFiles } from '@proton/llm/lib/downloader';
- import { logger } from '@proton/logger';
+@@ -3,8 +3,6 @@ import { logger } from '@protontech/logger';
+ import { deleteAssistantCachedFiles } from '@proton/llm/lib/downloader';
  import type { PersistedSession } from '@proton/shared/lib/authentication/SessionInterface';
 
 -import { getExistingIndexService } from '../contentSearch/indexation/IndexService';
@@ -13,7 +13,7 @@ index 7876f8cccf..de56697893 100644
  export interface CleanDataOptions {
      logs?: boolean;
      /** v2 content search index */
-@@ -28,9 +26,6 @@ export const cleanData = async (userID: string, options: CleanDataOptions) => {
+@@ -29,9 +27,6 @@ export const cleanData = async (userID: string, options: CleanDataOptions) => {
      if (options.logs && logger.isInitialized()) {
          cleanups.push(logger.clearLogs());
      }
@@ -23,13 +23,13 @@ index 7876f8cccf..de56697893 100644
      if (options.esDelete) {
          cleanups.push(options.esDelete());
      }
---
+
 
 diff --git a/applications/mail/src/app/helpers/tests/render.tsx b/applications/mail/src/app/helpers/tests/render.tsx
-index 3ffb83507b..3d145c92ef 100644
+index 10fd4cc4fa..9c4e6a56ef 100644
 --- a/applications/mail/src/app/helpers/tests/render.tsx
 +++ b/applications/mail/src/app/helpers/tests/render.tsx
-@@ -119,13 +119,13 @@ const TestProvider = ({ children, history }: Props) => {
+@@ -120,7 +120,7 @@ const TestProvider = ({ children, history }: Props) => {
                                                                          <CheckAllRefProvider>
                                                                              <Router history={history}>
                                                                                  <Route path={MAIN_ROUTE_PATH}>
@@ -37,7 +37,9 @@ index 3ffb83507b..3d145c92ef 100644
 +                                                                                    {/* <EncryptedSearchProvider> */}
                                                                                          <LabelActionsContextProvider>
                                                                                              <MailboxLayoutProvider>
-                                                                                                 {children}
+                                                                                                 <MailComposerHost>
+@@ -128,7 +128,7 @@ const TestProvider = ({ children, history }: Props) => {
+                                                                                                 </MailComposerHost>
                                                                                              </MailboxLayoutProvider>
                                                                                          </LabelActionsContextProvider>
 -                                                                                    </EncryptedSearchProvider>
@@ -48,18 +50,18 @@ index 3ffb83507b..3d145c92ef 100644
 --
 
 diff --git a/applications/mail/src/app/containers/EncryptedSearchProvider.tsx b/applications/mail/src/app/containers/EncryptedSearchProvider.tsx
-index 166ec60c3d..4cbce8cc24 100644
+index 0e660903cb..2af9c7de1e 100644
 --- a/applications/mail/src/app/containers/EncryptedSearchProvider.tsx
 +++ b/applications/mail/src/app/containers/EncryptedSearchProvider.tsx
-@@ -7,7 +7,6 @@ import { useUser } from '@proton/account/user/hooks';
- import { useGetUserKeys } from '@proton/account/userKeys/hooks';
+@@ -8,7 +8,6 @@ import { useUser } from '@proton/account/user/hooks';
+ import { useWelcomeFlags } from '@proton/account/welcomeFlags';
  import { useApi } from '@proton/app-context/useApi';
  import { useSubscribeEventManager } from '@proton/components/hooks/useHandler';
 -import { useLocalStateSync } from '@proton/components/hooks/useLocalStateSync';
- import { getIndexKey, setESLogger } from '@proton/encrypted-search/esHelpers';
- import { contentIndexingProgress, hasESDB, wrappedGetOldestInfo } from '@proton/encrypted-search/esIDB';
- import type { NormalizedSearchParams } from '@proton/encrypted-search/models';
-@@ -21,10 +20,8 @@ import { EVENT_ERRORS } from '@proton/shared/lib/errors';
+ import { setESLogger } from '@proton/encrypted-search/esHelpers/esLogger';
+ import { hasESDB } from '@proton/encrypted-search/esIDB/indexedDB';
+ import { wrappedGetOldestInfo } from '@proton/encrypted-search/esIDB/metadata';
+@@ -22,12 +21,9 @@ import { EVENT_ERRORS } from '@proton/shared/lib/errors';
  import { isMobile } from '@proton/shared/lib/helpers/browser';
  import { isElectronMail } from '@proton/shared/lib/helpers/desktop';
  import { getItem, removeItem, setItem } from '@proton/shared/lib/helpers/storage';
@@ -67,27 +69,43 @@ index 166ec60c3d..4cbce8cc24 100644
 
  import { defaultESContextMail, defaultESMailStatus } from '../constants';
 -import { useContentSearch } from '../contentSearch/integration/useContentSearch';
+ import { MetricService } from '../contentSearch/metrics/MetricService';
+-import type { ContentSearchEndReason } from '../contentSearch/metrics/interface';
+ import { SEARCH_VERSION_V1, SEARCH_VERSION_V2 } from '../contentSearch/metrics/interface';
  import { convertEventType, getESCallbacks, getESFreeBlobKey, parseSearchParams } from '../helpers/encryptedSearch';
  import ESDeletedConversationsCache from '../helpers/encryptedSearch/ESDeletedConversationsCache';
- import { useGetMessageKeys } from '../hooks/message/useGetMessageKeys';
-@@ -81,15 +78,6 @@ const EncryptedSearchProvider = ({ children }: Props) => {
+@@ -43,7 +39,6 @@ import type {
+ import type { Event } from '../models/event';
+ import { selectCategoryIDs } from '../store/elements/elementsSelectors';
+ import { useMailSelector } from '../store/hooks';
+-import { extendStore } from '../store/store';
+
+ // Encrypted search has no logging implementation of its own (see esLogger.ts) - mail is the one
+ // that knows about @protontech/logger, so this is where that link is made explicit.
+@@ -85,20 +80,7 @@ const EncryptedSearchProvider = ({ children }: Props) => {
          categoryIDs,
      });
 
 -    // Both orchestrators are invoked unconditionally (rules of hooks); the active one is
 -    // selected by the `ContentSearch` flag. `useContentSearch` mirrors `useEncryptedSearch`'s
 -    // API but resolves results from the content-search-v2 index instead of the legacy ES flow.
--    const isContentSearchEnabled = useFlag('ContentSearch');
+-    // Unleash refreshes flags while the app runs, but the engine in charge and the v2 path are settled
+-    // for the session, read once at mount: a flip mid-session would route events and searches to an
+-    // engine whose index this session didn't set up. A change applies on the next load.
+-    const contentSearchFlag = useFlag('ContentSearch');
+-    const contentSearchIndexationFlag = useFlag('ContentSearchIndexation');
+-    const [isContentSearchEnabled] = useState(contentSearchFlag);
+-    const [isContentSearchIndexationEnabled] = useState(contentSearchIndexationFlag);
 -    const [searchVersion] = useLocalStateSync<'v1' | 'v2'>('v2', 'OVERRIDE_SEARCH_V2');
 -    // Which engine is in charge this session. The `OVERRIDE_SEARCH_V2` debug toggle reloads the app
--    // when it changes (see `ContentSearchVersionToggle`), so this is settled for the session.
+-    // when it changes (see `ContentSearchVersionToggle`), so this is settled for the session too.
 -    const isV2Active = isContentSearchEnabled && searchVersion === 'v2';
--
-     // No `contentIndexingSuccessMessage`: the library would announce content search when its own
-     // indexing ends, which is too early for the v2 path. `useContentSearchReadyNotification` below
-     // announces it from the status instead, which is correct for both.
-@@ -98,15 +86,7 @@ const EncryptedSearchProvider = ({ children }: Props) => {
-         esCallbacks,
++    const isV2Active = false
+
+     const metricService = useRef<MetricService>(undefined);
+     if (!metricService.current) {
+@@ -118,49 +100,7 @@ const EncryptedSearchProvider = ({ children }: Props) => {
+         onIndexingStarted: isV2Active ? undefined : () => metricService.current?.startIndexing(),
      });
 
 -    const esLibraryFunctionsV2 = useContentSearch({
@@ -96,25 +114,68 @@ index 166ec60c3d..4cbce8cc24 100644
 -        // Keep the legacy ES index in sync while v2 is active by forwarding events to its handler
 -        esLibraryFunctionsV1,
 -        isActive: isV2Active,
+-        isContentSearchEnabled,
+-        isIndexationPath: isContentSearchIndexationEnabled,
+-        metricService: metricService.current,
 -    });
 -
 -    const esLibraryFunctions = isV2Active ? esLibraryFunctionsV2 : esLibraryFunctionsV1;
+-
+-    const reportResultOpened: typeof esLibraryFunctionsV2.reportResultOpened = (params) => {
+-        esLibraryFunctionsV2.reportResultOpened(params);
+-    };
+-
+-    const reportResultAction: typeof esLibraryFunctionsV2.reportResultAction = (params) => {
+-        esLibraryFunctionsV2.reportResultAction(params);
+-    };
+-
+-    const startSearchSessionRouted = () => {
+-        if (!isV2Active) {
+-            esLibraryFunctionsV2.startSearchSession();
+-        }
+-    };
+-
+-    const endSearchSessionRouted = (endReason: ContentSearchEndReason) => {
+-        if (!isV2Active) {
+-            esLibraryFunctionsV2.endSearchSession(endReason);
+-            return;
+-        }
+-
+-        // `SearchService.search()` already closes the previous session as `'newSearch'` right
+-        if (endReason !== 'newSearch') {
+-            esLibraryFunctionsV2.endSearchSession(endReason);
+-            return;
+-        }
+-    };
+-
+-    // `searchChangeListener.ts` starts/ends sessions from a Redux listener, outside React, so it can't
+-    // read `isV2Active` or call the functions above directly. We inject those into the thunk extra arguments instead.
+-    extendStore({ startSearchSession: startSearchSessionRouted, endSearchSession: endSearchSessionRouted });
 +    const esLibraryFunctions = esLibraryFunctionsV1;
 
      const enableContentSearch = useContentSearchReadyNotification(
          esLibraryFunctions.esStatus,
-@@ -242,9 +222,7 @@ const EncryptedSearchProvider = ({ children }: Props) => {
-         // v2 session import the updates and deletions it slept through — the import's own src/dst
-         // diff only finds messages that were never imported, not ones that changed or went away.
-         // Without the flag v2 must not be touched at all: its handler creates the v2 database.
--        const handleEvent = isContentSearchEnabled
--            ? esLibraryFunctionsV2.handleEvent
--            : esLibraryFunctionsV1.handleEvent;
+@@ -279,8 +219,7 @@ const EncryptedSearchProvider = ({ children }: Props) => {
+         // Indexation path (`ContentSearchIndexation` on): v2's indexer doesn't forward events to v1,
+         // so events only go to v2 when it is the active engine, and to v1 otherwise.
+         // Without the `ContentSearch` flag v2 must not be touched at all: its handler creates the v2 database.
+-        const shouldRouteEventsToV2 = isContentSearchEnabled && (isV2Active || !isContentSearchIndexationEnabled);
+-        const handleEvent = shouldRouteEventsToV2 ? esLibraryFunctionsV2.handleEvent : esLibraryFunctionsV1.handleEvent;
 +        const handleEvent = esLibraryFunctionsV1.handleEvent;
          void handleEvent(convertEventType(event, addresses?.length || 0));
      });
 
---
+@@ -357,10 +296,6 @@ const EncryptedSearchProvider = ({ children }: Props) => {
+         openDropdown,
+         closeDropdown,
+         setTemporaryToggleOff,
+-        reportResultOpened,
+-        reportResultAction,
+-        startSearchSession: startSearchSessionRouted,
+-        endSearchSession: endSearchSessionRouted,
+         // Content search sorts its results itself; legacy ES leaves sorting to the element list.
+         providesOrderedResults: isV2Active,
+     };
 
 diff --git a/applications/mail/src/app/components/debug/MailDebugModal.tsx b/applications/mail/src/app/components/debug/MailDebugModal.tsx
 index 3b8273e881..df655f5321 100644

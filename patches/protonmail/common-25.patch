@@ -1,0 +1,466 @@
+diff --git a/packages/shared/lib/helpers/desktop.ts b/packages/shared/lib/helpers/desktop.ts
+index 7a2d84523a..ec294f0c7e 100644
+--- a/packages/shared/lib/helpers/desktop.ts
++++ b/packages/shared/lib/helpers/desktop.ts
+@@ -16,7 +16,7 @@ export const SUPPORTED_ELECTRON_APP: APP_NAMES[] = [
+     APPS.PROTONMEET,
+ ];
+
+-export const isElectronApp = /electron/i.test(ua.ua);
++export const isElectronApp = false;
+ export const isElectronOnMac = isElectronApp && isMac();
+ export const isElectronOnWindows = isElectronApp && isWindows();
+ export const isElectronOnLinux = isElectronApp && isLinux();
+@@ -45,9 +45,7 @@ export const isElectronMeet = isElectronApp && /ProtonMeet/i.test(ua.ua);
+  * The version of the application is injected in the user-agent by Electron Forge.
+  * This method works if the version uses the following format: `x.y.z`.
+  */
+-export const electronAppVersion = ua.ua.match(
+-    /((ProtonMail|ProtonPass|ProtonMeet)\/)(?<version>[0-9]\.[0-9]{1,2}\.[0-9]{1,2})/i
+-)?.groups?.version;
++export const electronAppVersion = undefined;
+
+ export const electronRuntimeVersion = ua.browser.name === 'Electron' ? ua.browser.version : undefined;
+
+--
+
+diff --git a/packages/shared/lib/helpers/browser.ts b/packages/shared/lib/helpers/browser.ts
+index d3d162fbea..e5079afb51 100644
+--- a/packages/shared/lib/helpers/browser.ts
++++ b/packages/shared/lib/helpers/browser.ts
+@@ -6,6 +6,22 @@ import noop from '@proton/utils/noop';
+ const uaParser = new UAParser();
+ const ua = uaParser.getResult();
+
++{
++    const platform = String(navigator.platform);
++    const userAgents = {
++        linux: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36",
++        windows: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36",
++        macos: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
++    } as const;
++    uaParser.setUA(
++        platform.startsWith("Linux")
++            ? userAgents.linux
++            : platform.startsWith("Win")
++                ? userAgents.windows
++                : userAgents.macos
++    );
++}
++
+ export const hasModulesSupport = () => {
+     const script = document.createElement('script');
+     return 'noModule' in script;
+@@ -210,13 +226,12 @@ export const requireDirectAction = () => isSafari() || isFirefox() || isEdgeChro
+  * @links { https://mathiasbynens.github.io/rel-noopener/}
+  */
+ export const openNewTab = (url: string) => {
+-    const anchor = document.createElement('a');
+-
+-    anchor.setAttribute('rel', 'noreferrer nofollow noopener');
+-    anchor.setAttribute('target', '_blank');
+-    anchor.href = url;
+-
+-    return anchor.click();
++    window.dispatchEvent(
++        new CustomEvent(
++            "electron-mail:packages/shared/lib/helpers/browser.ts:openNewTab",
++            { detail: { url } },
++        ),
++    );
+ };
+
+ // On safari < 14 the Version cookie is sent for index.html file but
+--
+
+diff --git a/packages/components/components/link/SettingsLink.tsx b/packages/components/components/link/SettingsLink.tsx
+index 5081c4003..cde37c0cb 100644
+--- a/packages/components/components/link/SettingsLink.tsx
++++ b/packages/components/components/link/SettingsLink.tsx
+@@ -48,7 +48,7 @@ const SettingsLink = ({ path, app, children, ...rest }: Props, ref: Ref<HTMLAnch
+             ref={ref}
+             toApp={APPS.PROTONACCOUNT}
+             // If going to settings for the same app
+-            target={canOpenInSameTab(APP_NAME, settingsApp, toSettingsForApp) ? '_self' : '_blank'}
++            target={canOpenInSameTab(APP_NAME, settingsApp, toSettingsForApp) || app === APPS.PROTONVPN_SETTINGS ? '_self' : '_blank'}
+             {...rest}
+         >
+             {children}
+
+diff --git a/packages/account/earlyAccess/earlyAccessDesynchronization.ts b/packages/account/earlyAccess/earlyAccessDesynchronization.ts
+index 45d00326ae..b58447c38b 100644
+--- a/packages/account/earlyAccess/earlyAccessDesynchronization.ts
++++ b/packages/account/earlyAccess/earlyAccessDesynchronization.ts
+@@ -1,17 +1,23 @@
+-import type { Feature } from '@proton/features/interface';
+-import type { APP_NAMES } from '@proton/shared/lib/constants';
+-import { APPS } from '@proton/shared/lib/constants';
+-import { doesNotSupportEarlyAccessVersion } from '@proton/shared/lib/helpers/browser';
+-import { getItem, removeItem, setItem } from '@proton/shared/lib/helpers/sessionStorage';
+-import type { Environment } from '@proton/shared/lib/interfaces/Environment';
+-import type { UserSettings } from '@proton/shared/lib/interfaces/UserSettings';
++import type { Feature } from "@proton/features/interface";
++import type { APP_NAMES } from "@proton/shared/lib/constants";
++import { APPS } from "@proton/shared/lib/constants";
++import {
++    doesNotSupportEarlyAccessVersion,
++} from "@proton/shared/lib/helpers/browser";
++import {
++    getItem,
++    removeItem,
++    setItem,
++} from "@proton/shared/lib/helpers/sessionStorage";
++import type { Environment } from "@proton/shared/lib/interfaces/Environment";
++import type { UserSettings } from "@proton/shared/lib/interfaces/UserSettings";
+
+ import {
+     getTargetEnvironment,
+     getVersionCookieIsValid,
+     updateVersionCookie,
+     versionCookieAtLoad,
+-} from './versionCookie';
++} from "./versionCookie";
+
+ const MAX_NUMBER_OF_EARLY_ACCESS_DESYNCHRONIZATION_RETRIES = 2;
+
+@@ -44,6 +50,7 @@ export const handleEarlyAccessDesynchronization = ({
+     earlyAccessScope: Feature<Environment> | undefined;
+     appName: APP_NAMES;
+ }) => {
++    return;
+     if (doesNotSupportEarlyAccessVersion()) {
+         return;
+     }
+
+diff --git a/packages/components/containers/app/StandaloneApp.tsx b/packages/components/containers/app/StandaloneApp.tsx
+index 3238d9a575..d1a201ee7a 100644
+--- a/packages/components/containers/app/StandaloneApp.tsx
++++ b/packages/components/containers/app/StandaloneApp.tsx
+@@ -11,7 +11,7 @@ import useInstance from '@proton/hooks/useInstance';
+ import { ProtonStoreProvider } from '@proton/redux-shared-store/sharedProvider';
+ import { ignoredActions, ignoredPaths } from '@proton/redux-shared-store/sharedSerializable';
+ import createApi from '@proton/shared/lib/api/createApi';
+-import { APPS } from '@proton/shared/lib/constants';
++import { APPS, ELECTRON_MAIL_APPS, APPS_CONFIGURATION } from '@proton/shared/lib/constants';
+ import { replaceUrl } from '@proton/shared/lib/helpers/browser';
+ import type { ProtonConfig } from '@proton/shared/lib/interfaces/config';
+ import noop from '@proton/utils/noop';
+@@ -25,7 +25,7 @@ import StandardPublicApp from './StandardPublicApp';
+
+ import '@proton/styles/scss/_proton-account.scss';
+
+-const config = { APP_NAME: APPS.PROTONACCOUNT, APP_VERSION: '5.0.999.999', API_URL: '/api' } as ProtonConfig;
++const config = { APP_NAME: APPS.PROTONACCOUNT, APP_VERSION: '5.0.999.999', API_URL: '___ELECTRON_MAIL_PROTON_API_ENTRY_URL_PLACEHOLDER___' } as ProtonConfig;
+ const api = createApi({ config });
+ const authentication = createAuthentication();
+ const unauthenticatedApi = createUnauthenticatedApi(api);
+@@ -77,7 +77,12 @@ const Component = () => {
+                                                 onStartAuth={() => unauthenticatedApi.startUnAuthFlow()}
+                                                 onLogin={async (args) => {
+                                                     authentication.login(args.data);
+-                                                    window.location.pathname = '/';
++                                                    {
++                                                        const appTypeSetByElectronMail = window.sessionStorage.getItem("electron_mail:proton_app_name");
++                                                        window.location.pathname = ELECTRON_MAIL_APPS.includes(appTypeSetByElectronMail)
++                                                            ? APPS_CONFIGURATION[appTypeSetByElectronMail].publicPath
++                                                            : '/';
++                                                    }
+                                                     return { state: 'complete' };
+                                                 }}
+                                             />
+
+diff --git a/packages/components/containers/login/MinimalLoginContainer.tsx b/packages/components/containers/login/MinimalLoginContainer.tsx
+index cdc2a3a6fe..6a7e9e6b64 100644
+--- a/packages/components/containers/login/MinimalLoginContainer.tsx
++++ b/packages/components/containers/login/MinimalLoginContainer.tsx
+@@ -273,13 +273,13 @@ const LoginForm = ({
+     const [loading, withLoading] = useLoading();
+     const [username, setUsername] = useState('');
+     const [password, setPassword] = useState('');
+-    const [persistent, setPersistent] = useLocalState(true, 'default-persistent');
++    const [persistent] = useLocalState(true, 'default-persistent');
+
+     const { validator, onFormSubmit } = useFormErrors();
+
+     return (
+         <form
+-            name="loginForm"
++            name="loginForm" // tracking this
+             onSubmit={(event) => {
+                 event.preventDefault();
+                 if (!onFormSubmit()) {
+@@ -290,7 +290,7 @@ const LoginForm = ({
+             method="post"
+         >
+             <InputFieldTwo
+-                id="username"
++                id="username" // tracking this
+                 bigger
+                 autoFocus
+                 label={c('Label').t`Email or username`}
+@@ -310,17 +310,6 @@ const LoginForm = ({
+                 onValue={setPassword}
+                 rootClassName="mt-2"
+             />
+-            <div className="flex flex-row items-start align-center mb-2">
+-                <Checkbox
+-                    id="staySignedIn"
+-                    className="mr-2"
+-                    checked={persistent}
+-                    onChange={() => setPersistent(!persistent)}
+-                />
+-                <Label htmlFor="staySignedIn" className="p-0 flex-1">
+-                    {c('Label').t`Keep me signed in`}
+-                </Label>
+-            </div>
+             <Button
+                 color="norm"
+                 size="large"
+
+diff --git a/packages/components/hooks/useLoad.ts b/packages/components/hooks/useLoad.ts
+index c72145327e..bd29c31242 100644
+--- a/packages/components/hooks/useLoad.ts
++++ b/packages/components/hooks/useLoad.ts
+@@ -1,13 +1,3 @@
+-import { useEffect } from 'react';
+-
+-import { formatURLForAjaxRequest } from '@proton/shared/lib/helpers/url';
+-import noop from '@proton/utils/noop';
+-
+-const useLoad = (urlParameters?: Record<string, string>) => {
+-    useEffect(() => {
+-        const url = formatURLForAjaxRequest(window.location.href, urlParameters);
+-        fetch(url).catch(noop);
+-    }, []);
+-};
++const useLoad = () => {}; // wipping "noop" request
+
+ export default useLoad;
+
+diff --git a/packages/shared/lib/apps/apps.ts b/packages/shared/lib/apps/apps.ts
+index 3fd267df9b..04f888f777 100644
+--- a/packages/shared/lib/apps/apps.ts
++++ b/packages/shared/lib/apps/apps.ts
+@@ -1,4 +1,4 @@
+-import { APPS, type APP_NAMES } from '../constants';
++import { APPS, type APP_NAMES, ELECTRON_MAIL_APPS } from '../constants';
+ import type { User } from '../interfaces/User';
+ import { getAppNameSetFromProductSet } from '../organization/accessControl/serialization';
+
+@@ -7,7 +7,7 @@ export const getForbiddenApps = (user?: User): Set<APP_NAMES> => {
+         return new Set();
+     }
+
+-    return getAppNameSetFromProductSet(new Set(user.ForbiddenProducts));
++    return getAppNameSetFromProductSet(new Set(user.ForbiddenProducts.filter((app) => ELECTRON_MAIL_APPS.includes(app as typeof ELECTRON_MAIL_APPS[number]))));
+ };
+
+ export const appSupportsSSO = (appName?: APP_NAMES): boolean => {
+--
+
+diff --git a/applications/drive/src/app/legacy/store/_documents/useDriveDocsFeatureFlag.ts b/applications/drive/src/app/legacy/store/_documents/useDriveDocsFeatureFlag.ts
+index 9b2c8e19c9..5647645b59 100644
+--- a/applications/drive/src/app/legacy/store/_documents/useDriveDocsFeatureFlag.ts
++++ b/applications/drive/src/app/legacy/store/_documents/useDriveDocsFeatureFlag.ts
+@@ -1,14 +1,8 @@
+-import { useFlag } from '@proton/unleash/useFlag';
+-
+ /**
+  * Contains logic relating to the availability of Proton Docs.
+  */
+ export const useDriveDocsFeatureFlag = () => {
+-    const disabled = useFlag('DriveDocsDisabled');
+-
+-    const isDocsEnabled = !disabled;
+-
+     return {
+-        isDocsEnabled,
++        isDocsEnabled: false,
+     };
+ };
+
+diff --git a/packages/components/containers/topBanners/DesktopNotificationTopBanner.tsx b/packages/components/containers/topBanners/DesktopNotificationTopBanner.tsx
+deleted file mode 100644
+index 1d3c2c9068..0000000000
+--- a/packages/components/containers/topBanners/DesktopNotificationTopBanner.tsx
++++ /dev/null
+@@ -1,87 +0,0 @@
+-import { useLayoutEffect, useRef, useState } from 'react';
+-
+-import { c } from 'ttag';
+-
+-import { useUserSettings } from '@proton/account/userSettings/hooks';
+-import { useConfig } from '@proton/app-context/useConfig';
+-import { getAppName } from '@proton/shared/lib/apps/helper';
+-import type { APP_NAMES } from '@proton/shared/lib/constants';
+-import { APPS } from '@proton/shared/lib/constants';
+-import { isMobile } from '@proton/shared/lib/helpers/browser';
+-import { Status, getStatus, request } from '@proton/shared/lib/helpers/desktopNotification';
+-import type { UserSettings } from '@proton/shared/lib/interfaces/UserSettings';
+-
+-import useLocalState from '../../hooks/useLocalState';
+-import TopBanner from './TopBanner';
+-
+-const DesktopNotificationTopBanner = () => {
+-    const [status, setStatus] = useState<Status>(getStatus());
+-    const [dontAsk, setDontAsk] = useLocalState(false, 'dont-ask-desktop-notification');
+-    const { APP_NAME } = useConfig();
+-    const onMobile = useRef(isMobile());
+-    const [userSettings] = useUserSettings();
+-
+-    const initialUserSettings = useRef<UserSettings>(undefined);
+-
+-    const { AppWelcome = {} } = initialUserSettings.current || {};
+-    const { Calendar = [], Mail = [] } = AppWelcome;
+-
+-    // We don't want to display this banner to a new user on the first use, we are waiting for a refresh to do it
+-    const hasSeenAppBefore =
+-        APP_NAME === APPS.PROTONMAIL ? !!Mail.length : APP_NAME === APPS.PROTONCALENDAR ? !!Calendar.length : false;
+-    const canShowBanner = !!initialUserSettings && hasSeenAppBefore;
+-
+-    useLayoutEffect(() => {
+-        if (!initialUserSettings.current && userSettings) {
+-            initialUserSettings.current = userSettings;
+-        }
+-    }, [userSettings]);
+-
+-    if (onMobile.current) {
+-        // NOTE: we could support mobile notification but this require to run a service worker
+-        return null;
+-    }
+-
+-    const appName = getAppName(APP_NAME);
+-
+-    if (!([APPS.PROTONMAIL, APPS.PROTONCALENDAR] as APP_NAMES[]).includes(APP_NAME)) {
+-        return null;
+-    }
+-
+-    if (dontAsk) {
+-        return null;
+-    }
+-
+-    if ([Status.GRANTED, Status.DENIED].includes(status)) {
+-        return null;
+-    }
+-
+-    if (!canShowBanner) {
+-        return null;
+-    }
+-
+-    const handleEnable = () => {
+-        request(
+-            () => setStatus(getStatus()),
+-            () => setStatus(getStatus())
+-        );
+-    };
+-
+-    const enableDesktopNotifications = (
+-        <button
+-            key="enable-desktop-notifications"
+-            className="link align-baseline text-left"
+-            type="button"
+-            onClick={handleEnable}
+-        >
+-            {c('Action').t`enable desktop notifications`}
+-        </button>
+-    );
+-
+-    return (
+-        <TopBanner onClose={() => setDontAsk(true)} className="bg-info">{c('Info')
+-            .jt`${appName} needs your permission to ${enableDesktopNotifications}.`}</TopBanner>
+-    );
+-};
+-
+-export default DesktopNotificationTopBanner;
+
+diff --git a/packages/components/containers/topBanners/TopBanners.tsx b/packages/components/containers/topBanners/TopBanners.tsx
+index ffe5e11325..46430f23dd 100644
+--- a/packages/components/containers/topBanners/TopBanners.tsx
++++ b/packages/components/containers/topBanners/TopBanners.tsx
+@@ -5,7 +5,6 @@ import type { APP_NAMES } from '@proton/shared/lib/constants';
+ import ErrorBoundary from '../app/ErrorBoundary';
+ import AccessTypeTopBanner from './AccessTypeTopBanner';
+ import BadAppVersionBanner from './BadAppVersionBanner';
+-import DesktopNotificationTopBanner from './DesktopNotificationTopBanner';
+ import NGCAccessTopBanner from './NGCAccessTopBanner';
+ import OnlineTopBanner from './OnlineTopBanner';
+ import { PostedInvoiceTopBanner } from './PostedInvoiceTopBanner';
+@@ -31,7 +30,6 @@ const TopBanners = ({ children, app }: Props) => {
+             <StorageLimitTopBanner app={app} />
+             <BadAppVersionBanner />
+             <AccessTypeTopBanner />
+-            <DesktopNotificationTopBanner />
+             <SubscriptionEndsBanner app={app} />
+             <SessionRecoveryBanners />
+             <NGCAccessTopBanner />
+
+diff --git a/packages/encrypted-search/lib/esIDB/indexedDB.ts b/packages/encrypted-search/lib/esIDB/indexedDB.ts
+index 27ef4814d8..45af9040fd 100644
+--- a/packages/encrypted-search/lib/esIDB/indexedDB.ts
++++ b/packages/encrypted-search/lib/esIDB/indexedDB.ts
+@@ -72,16 +72,7 @@ const getMissingObjectStores = (esDB: IDBPDatabase<EncryptedSearchDB>) =>
+  * @param userID
+  * @returns true if the IDB exists, false otherwise
+  */
+-export const hasESDB = async (userID: string) => {
+-    try {
+-        const dbName = getDBName(userID);
+-        // indexedDB.databases() is unsupported on Firefox < 126
+-        const databases = await indexedDB.databases();
+-        return databases.some(({ name }) => name === dbName);
+-    } catch {
+-        return false;
+-    }
+-};
++export const hasESDB = async (userID: string) => false;
+
+ /**
+  * `detectStorageCapabilities()` races a real `indexedDB.databases()` enumeration against a fixed
+
+diff --git a/packages/shared/lib/helpers/browser.ts b/packages/shared/lib/helpers/browser.ts
+index 4f01222178..5856b5a074 100644
+--- a/packages/shared/lib/helpers/browser.ts
++++ b/packages/shared/lib/helpers/browser.ts
+@@ -225,27 +225,7 @@ export const openNewTab = (url: string) => {
+ export const doesNotSupportEarlyAccessVersion = () => isSafari() && Number(ua.browser.major) < 14;
+
+ export async function detectStorageCapabilities(): Promise<{ isAccessible: boolean; hasIndexedDB: boolean }> {
+-    // Check for IndexedDB API. Every supported browser (see .browserslistrc) provides both `indexedDB` and `indexedDB.databases()`.
+-    // If either is missing, treat storage as inaccessible.
+-    const hasIndexedDB = 'indexedDB' in globalThis && globalThis.indexedDB != null;
+-    if (!hasIndexedDB || typeof indexedDB.databases !== 'function') {
+-        return { hasIndexedDB, isAccessible: false };
+-    }
+-
+-    // Probe availability with databases() rather than opening a throwaway database: it exercises the
+-    // IndexedDB backend without creating anything, and rejects when storage is blocked.
+-    const isAccessible = await Promise.race([
+-        indexedDB.databases().then(
+-            () => true,
+-            () => false
+-        ),
+-        // Older Firefox versions (at least 140) are a bit
+-        // fussy with this call in case of blocked connections,
+-        // so this is to ensure we never get an unresolved Promise
+-        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1_500)),
+-    ]);
+-
+-    return { hasIndexedDB, isAccessible };
++    return { hasIndexedDB: false, isAccessible: false };
+ }
+
+ export const browserAPI = (globalThis as any)?.browser ?? (globalThis as any)?.chrome;
+
+diff --git a/packages/encrypted-search/lib/constants.ts b/packages/encrypted-search/lib/constants.ts
+index ebdf5ee22..28adf6c62 100644
+--- a/packages/encrypted-search/lib/constants.ts
++++ b/packages/encrypted-search/lib/constants.ts
+@@ -131,7 +131,7 @@ export const defaultESStatus = {
+     isEnablingContentSearch: false,
+     isDBLimited: false,
+     esEnabled: false,
+-    esSupported: true,
++    esSupported: false,
+     isRefreshing: false,
+     isSearchPartial: false,
+     isSearching: false,

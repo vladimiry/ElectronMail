@@ -1,6 +1,6 @@
 import lzutf8 from "lzutf8";
 
-import {Folder, Mail} from "src/shared/model/database";
+import {Folder, Mail, MIME_TYPES} from "src/shared/model/database";
 import * as RestModel from "src/electron-preload/webview/lib/rest-model";
 
 type lzutf8UtilType = Readonly<
@@ -37,6 +37,13 @@ export const parseProtonRestModel = <T extends Mail | Folder>(
             ? lzutf8Util.decompress(dbEntity.raw)
             : dbEntity.raw,
     );
+};
+
+// with the "dropEncryptedMailBodies" option, the encrypted body ("Body" of the api response) isn't kept in "mail.raw", except:
+// - when its decryption failed, since it's the only copy of the content then
+// - for PGP/MIME emails ("multipart/mixed"), since the attachments embedded in the MIME structure only exist there
+export const canDropEncryptedMailBody = ({failedDownload, mimeType}: DeepReadonly<Pick<Mail, "failedDownload" | "mimeType">>): boolean => {
+    return !failedDownload && mimeType !== MIME_TYPES.MIME;
 };
 
 export const readMailBody = <T extends Pick<Mail, "body" | "bodyCompression">>(dbEntity: DeepReadonly<T>): string => {

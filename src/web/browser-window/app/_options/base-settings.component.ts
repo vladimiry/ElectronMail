@@ -62,6 +62,7 @@ export class BaseSettingsComponent implements OnInit, OnDestroy {
         customUnreadTextColor: new FormControl(),
         disableNotLoggedInTrayIndication: new FormControl(),
         disableSpamNotifications: new FormControl(),
+        dropEncryptedMailBodies: new FormControl(),
         enableHideControlsHotkey: new FormControl(),
         findInPage: new FormControl(),
         fullTextSearch: new FormControl(),

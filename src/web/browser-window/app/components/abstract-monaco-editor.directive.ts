@@ -192,7 +192,12 @@ export abstract class AbstractMonacoEditorDirective extends NgChangesObservableD
             DeepReadonly<
                 Omit<import("lib/interfaces/mail/Message").Message, "Body">
                 &
-                { Body: string, EncryptedBody: string, _BodyDecryptionFailed?: boolean ${extraMailPropsDts} }
+                {
+                    Body: string,
+                    /** Empty if the "Don't keep the encrypted copy of email bodies" option is enabled. */
+                    EncryptedBody: string,
+                    _BodyDecryptionFailed?: boolean ${extraMailPropsDts}
+                }
                 &
                 ${this.folderDtsCodeInclude(folders, LABEL_TYPE.MESSAGE_FOLDER)}
                 &

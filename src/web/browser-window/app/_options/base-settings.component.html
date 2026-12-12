@@ -274,6 +274,42 @@
                 Disable notifications on spam folders
             </label>
         </div>
+        <div class="custom-control custom-switch">
+            <input
+                class="custom-control-input"
+                formControlName="dropEncryptedMailBodies"
+                id="dropEncryptedMailBodiesCheckbox"
+                type="checkbox"
+            >
+            <label class="custom-control-label" for="dropEncryptedMailBodiesCheckbox">
+                Don't keep the encrypted copy of email bodies
+                <i
+                    [placement]="'bottom'"
+                    [popover]="dropEncryptedMailBodiesTemplate"
+                    class="fa fa-info-circle text-warning"
+                    container="body"
+                    triggers="mouseenter:mouseleave"
+                ></i>
+                <ng-template #dropEncryptedMailBodiesTemplate>
+                    <p>
+                        Besides the decrypted body, every stored email keeps the original Proton API response, which contains the
+                        PGP encrypted body. Encrypted data can't be compressed, so this copy often takes around half of the local
+                        store, in memory and on disk. It's only used for the <code>EncryptedBody</code> field of the JSON export
+                        and of the JavaScript code (messages filtering, notifications), which gets empty when the option is
+                        enabled.
+                    </p>
+                    <p>
+                        Emails whose body decryption failed and PGP/MIME emails keep it, since the content (or the embedded
+                        attachments) only exists there.
+                    </p>
+                    <p>
+                        Takes effect at the next app start, the emails already stored get cleaned up then (once, it can take a few
+                        seconds with a big local store). Disabling the option doesn't bring the removed copies back, a full
+                        "local store" data refresh does (the emails get fetched again).
+                    </p>
+                </ng-template>
+            </label>
+        </div>
     </fieldset>
     <hr>
     <div class="row mb-2">

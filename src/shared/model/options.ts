@@ -34,6 +34,8 @@ export interface Config extends BaseConfig, Partial<StoreModel.StoreEntity> {
     dbSyncingOnlineTriggerDelay: number;
     dbSyncingFiredTriggerDebounce: number;
     shouldRequestDbMetadataReset: "initial" | "done";
+    // set once the emails already stored got cleaned up for "dropEncryptedMailBodies", unset when the option gets disabled
+    encryptedMailBodiesDropped?: boolean;
     // TODO consider making compression type/level configurable via interface
     dbCompression2: {type: "gzip" | "zstd"; level: number; mailsPortionSize: {min: number; max: number}};
     dbMergeBytesFileSizeThreshold: number;
@@ -47,6 +49,7 @@ export interface Config extends BaseConfig, Partial<StoreModel.StoreEntity> {
     disableNotLoggedInTrayIndication: boolean;
     disableSpamNotifications: boolean;
     doNotRenderNotificationBadgeValue: boolean;
+    dropEncryptedMailBodies: boolean;
     enableHideControlsHotkey: boolean;
     findInPage: boolean;
     fullTextSearch: boolean;
@@ -73,6 +76,7 @@ export type BaseConfig = Pick<
     | "disableNotLoggedInTrayIndication"
     | "disableSpamNotifications"
     | "doNotRenderNotificationBadgeValue"
+    | "dropEncryptedMailBodies"
     | "enableHideControlsHotkey"
     | "findInPage"
     | "fullTextSearch"

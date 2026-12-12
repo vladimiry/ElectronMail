@@ -1,8 +1,11 @@
 import electronLog from "electron-log";
 import {isDeepEqual} from "remeda";
 
+import {canDropEncryptedMailBody, lzutf8Util, parseProtonRestModel} from "src/shared/util/entity";
 import {curryFunctionMembers} from "src/shared/util";
+import type {Database} from "src/electron-main/database";
 import {Folder, FsDbAccount, LABEL_TYPE, SYSTEM_FOLDER_IDENTIFIERS, View} from "src/shared/model/database";
+import {hrtimeDuration} from "src/electron-main/util";
 import {IpcMainApiEndpoints} from "src/shared/api/main-process";
 import {PRODUCT_NAME} from "src/shared/const";
 
@@ -112,4 +115,31 @@ export const buildAccountFoldersResolver = (
         folders.reduce((entries: Array<[View.Folder["id"], View.Folder]>, folder) => entries.concat([[folder.id, folder]]), []),
     );
     return {folders, virtualUnreadFolderId: virtualUnreadFolder.id, resolveFolderById: ({id}) => foldersMap.get(id)};
+};
+
+// clears the encrypted body kept in "mail.raw" of the already stored emails (see "canDropEncryptedMailBody"),
+// that's what the newly fetched emails get from the start, returns "true" if any email got changed
+export const dropEncryptedMailBodies = (db: Database): boolean => {
+    const duration = hrtimeDuration();
+    let dropped = 0;
+
+    for (const {pk} of db) {
+        const account = db.getMutableAccount(pk);
+        if (!account) continue;
+        for (const mail of Object.values(account.mails)) {
+            if (!canDropEncryptedMailBody(mail)) continue;
+            const rawModel = parseProtonRestModel(mail);
+            if (!rawModel.Body) continue;
+            // same "raw" as the webview builds it (see "buildBaseEntity"), with an empty "Body"
+            const raw = JSON.stringify({...rawModel, Body: ""});
+            account.mails[mail.pk] = lzutf8Util.shouldCompress(raw)
+                ? {...mail, raw: lzutf8Util.compress(raw), rawCompression: "lzutf8"}
+                : {...mail, raw, rawCompression: undefined};
+            dropped++;
+        }
+    }
+
+    logger.verbose(nameof(dropEncryptedMailBodies), JSON.stringify({dropped, duration: duration.end()}));
+
+    return dropped > 0;
 };

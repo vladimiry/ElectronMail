@@ -1,3 +1,24 @@
+diff --git a/packages/shared/lib/api/calendars.ts b/packages/shared/lib/api/calendars.ts
+index 2cd2f1b640..caf112710e 100644
+--- a/packages/shared/lib/api/calendars.ts
++++ b/packages/shared/lib/api/calendars.ts
+@@ -265,12 +265,12 @@ export const updateCalendarSettings = (calendarID: string, data: Partial<Calenda
+ });
+
+ export const getCalendarUserSettings = () => ({
+-    url: 'settings/calendar',
++    url: `${CALENDAR_V1}/user-settings`,
+     method: 'get',
+ });
+
+ export const updateCalendarUserSettings = (data: Partial<CalendarUserSettings>) => ({
+-    url: 'settings/calendar',
++    url: `${CALENDAR_V1}/user-settings`,
+     method: 'put',
+     data,
+ });
+--
+
 diff --git a/package.json b/package.json
 index 1ebe6c6f35..e1b5c4b4d6 100644
 --- a/package.json

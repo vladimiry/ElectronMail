@@ -21,13 +21,17 @@ export const PROVIDER_REPO_STANDARD_SETUP_WEBPACK_INDEX_ENTRY_ITEMS = [
     "../../node_modules/react-router/esm/react-router.js",
 ] as const;
 
+// The WebClients's tag/commits for v5.3.11 release have been selected by the following criteria:
+//   - close by date to used in v5.3.10 release
+//   - allowing to apply original v5.3.10 patches
+
 // using "<app-type>-api"-like subdomain as discussed in https://github.com/ProtonMail/WebClients/issues/276
 export const PROVIDER_REPO_MAP = {
     [PROVIDER_APP_NAMES[0]]: {
         basePath: "",
         apiSubdomain: "mail-api",
         repoRelativeDistDir: "./dist",
-        tag: "proton-mail@5.0.133.5",
+        tag: "374e831151db77263c14ebbed05c85e8b78a1936", // Sep 10
         protonPack: {
             webpackIndexEntryItems: [
                 // immediate
@@ -54,14 +58,14 @@ export const PROVIDER_REPO_MAP = {
         basePath: "account",
         apiSubdomain: "account-api",
         repoRelativeDistDir: "./dist",
-        tag: "proton-account@5.0.421.0",
+        tag: "2d1faed36a92d534456868e546b89960ce387af8", // Sep 21
         protonPack: {},
     },
     [PROVIDER_APP_NAMES[2]]: {
         basePath: "calendar",
         apiSubdomain: "calendar-api",
         repoRelativeDistDir: "./dist",
-        tag: "proton-calendar@5.0.133.2",
+        tag: "374e831151db77263c14ebbed05c85e8b78a1936", // Sep 10
         protonPack: {
             webpackIndexEntryItems: [
                 // immediate
@@ -74,7 +78,7 @@ export const PROVIDER_REPO_MAP = {
         basePath: "drive",
         apiSubdomain: "drive-api",
         repoRelativeDistDir: "./dist",
-        tag: "proton-drive@5.2.0+301db2bc",
+        tag: "400a7bb82c31caaf000d9eb348c40f1c57afc4b9", // Sep 14
         protonPack: {
             webpackIndexEntryItems: [
                 // immediate
@@ -87,7 +91,7 @@ export const PROVIDER_REPO_MAP = {
         basePath: "account/vpn",
         apiSubdomain: "account-api",
         repoRelativeDistDir: "./dist",
-        tag: "proton-vpn-settings@5.0.419.0",
+        tag: "2d1faed36a92d534456868e546b89960ce387af8", // Sep 21
         protonPack: {},
     },
 } as const;

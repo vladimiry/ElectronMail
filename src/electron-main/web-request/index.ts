@@ -1,6 +1,9 @@
 import _logger from "electron-log";
 import {
-    OnBeforeRequestListenerDetails, OnBeforeSendHeadersListenerDetails, OnCompletedListenerDetails, OnErrorOccurredListenerDetails,
+    OnBeforeRequestListenerDetails,
+    OnBeforeSendHeadersListenerDetails,
+    OnCompletedListenerDetails,
+    OnErrorOccurredListenerDetails,
     OnHeadersReceivedListenerDetails,
 } from "electron";
 import {pick} from "remeda";
@@ -119,6 +122,13 @@ export function initWebRequestListenersByAccount(
                         && (url.pathname.startsWith("/download/") && url.pathname.endsWith("/version.json")); // pathname test
                     return allowed ? [url.origin] : [];
                 })(),
+                // allowing: "https://protonvpn.com/download/**/*.json/xml" (requested in the "VPN Settings" app, the "Download" section)
+                ...(
+                    url.href.startsWith("https://protonvpn.com/download/")
+                        && (url.pathname.endsWith(".json") || url.pathname.endsWith(".xml"))
+                        ? [url.origin]
+                        : []
+                ),
             ].map(parseUrlOriginWithNullishCheck),
         ]);
     };

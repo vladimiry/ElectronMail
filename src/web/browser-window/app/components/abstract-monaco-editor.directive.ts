@@ -5,7 +5,7 @@ import type {OnDestroy, OnInit} from "@angular/core";
 import {select, Store} from "@ngrx/store";
 
 import {AccountConfig} from "src/shared/model/account";
-import {LABEL_TYPE, View} from "src/shared/model/database";
+import {LABEL_TYPE, View, WIPED_MAIL_RAW_BODY} from "src/shared/model/database";
 import {NgChangesObservableDirective} from "src/web/browser-window/app/components/ng-changes-observable.directive";
 import {ONE_SECOND_MS} from "src/shared/const";
 import {OptionsSelectors} from "src/web/browser-window/app/store/selectors";
@@ -192,7 +192,12 @@ export abstract class AbstractMonacoEditorDirective extends NgChangesObservableD
             DeepReadonly<
                 Omit<import("lib/interfaces/mail/Message").Message, "Body">
                 &
-                { Body: string, EncryptedBody: string, _BodyDecryptionFailed?: boolean ${extraMailPropsDts} }
+                {
+                    Body: string,
+                    /** "${WIPED_MAIL_RAW_BODY}", the encrypted body isn't stored (the decrypted one is in "Body"). */
+                    EncryptedBody: string,
+                    _BodyDecryptionFailed?: boolean ${extraMailPropsDts}
+                }
                 &
                 ${this.folderDtsCodeInclude(folders, LABEL_TYPE.MESSAGE_FOLDER)}
                 &

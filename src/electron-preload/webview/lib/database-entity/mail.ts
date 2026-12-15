@@ -4,7 +4,7 @@ import * as DatabaseModel from "src/shared/model/database";
 import {isErrorOnRateLimitedMethodCall} from "src/electron-preload/webview/lib/util";
 import {lzutf8Util} from "src/shared/util/entity";
 import {MessagesResponse} from "src/electron-preload/webview/lib/rest-model";
-import {MIME_TYPES} from "src/shared/model/database";
+import {MIME_TYPES, WIPED_MAIL_RAW_BODY} from "src/shared/model/database";
 import {ONE_SECOND_MS, PACKAGE_VERSION} from "src/shared/const";
 import {ProviderApi} from "src/electron-preload/webview/primary/mail/provider-api/model";
 import * as RestModel from "src/electron-preload/webview/lib/rest-model";
@@ -90,7 +90,7 @@ export async function buildMail(
     }
 
     return {
-        ...buildBaseEntity(input),
+        ...buildBaseEntity("Body" in input ? {...input, Body: WIPED_MAIL_RAW_BODY} : input),
         conversationEntryPk: buildPk(input.ConversationID),
         mailFolderIds: input.LabelIDs,
         sentDate: input.Time * ONE_SECOND_MS,

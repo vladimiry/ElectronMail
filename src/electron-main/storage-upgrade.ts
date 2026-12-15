@@ -12,13 +12,14 @@ import {Context} from "src/electron-main/model";
 import {curryFunctionMembers} from "src/shared/util";
 import {Database} from "./database";
 import {DB_INSTANCE_PROP_NAME} from "src/electron-main/database/constants";
-import {DbAccountPk, LABEL_TYPE, MIME_TYPES} from "src/shared/model/database";
+import {DbAccountPk, LABEL_TYPE, MIME_TYPES, WIPED_MAIL_RAW_BODY} from "src/shared/model/database";
+import {hrtimeDuration} from "src/electron-main/util";
 import {INITIAL_STORES} from "./constants";
 import {IPC_MAIN_API_NOTIFICATION$} from "src/electron-main/api/const";
 import {IPC_MAIN_API_NOTIFICATION_ACTIONS} from "src/shared/api/main-process/actions";
 import {LAYOUT_MODES, PACKAGE_VERSION, ZOOM_FACTORS} from "src/shared/const";
+import {lzutf8Util, parseProtonRestModel} from "src/shared/util/entity";
 import {NumericBoolean} from "src/shared/model/common";
-import {parseProtonRestModel} from "src/shared/util/entity";
 import {pickBaseConfigProperties} from "src/shared/util/config";
 import {
     PROTON_API_ENTRY_PRIMARY_VALUE, PROTON_API_ENTRY_PROTONMAIL_CH_VALUE, PROTON_API_ENTRY_PROTONMAIL_COM_VALUE,
@@ -633,6 +634,31 @@ export async function upgradeDatabase(db: Database, accounts: Settings["accounts
 
     if (Number(db.version) < 11) {
         // "dataSaltBase64" prop generating/attaching enabled for every database file save operation, so just triggering the saving
+        needToSave = true;
+    }
+
+    if (Number(db.version) < 12) {
+        // wiping the encrypted body from the stored "mail.raw", the same way the webview does it for the newly fetched emails
+        const duration = hrtimeDuration();
+        let wipedCount = 0;
+        for (const {account} of db) {
+            for (const mail of Object.values(account.mails)) {
+                const rawModel = parseProtonRestModel(mail);
+                if (typeof rawModel.Body !== "string" || rawModel.Body === WIPED_MAIL_RAW_BODY) {
+                    continue;
+                }
+                const raw = JSON.stringify({...rawModel, Body: WIPED_MAIL_RAW_BODY});
+                const shouldCompressRaw = lzutf8Util.shouldCompress(raw);
+                (mail as Mutable<Pick<typeof mail, "raw">>).raw = shouldCompressRaw ? lzutf8Util.compress(raw) : raw;
+                (mail as Mutable<Pick<typeof mail, "rawCompression">>).rawCompression = shouldCompressRaw ? "lzutf8" : undefined;
+                wipedCount++;
+                if (wipedCount % 500 === 0) {
+                    // letting the main process handle other events in the meantime, since big databases take a while
+                    await new Promise((resolve) => setImmediate(resolve));
+                }
+            }
+        }
+        logger.verbose(nameof(upgradeDatabase), JSON.stringify({wipedCount, duration: duration.end()}));
         needToSave = true;
     }
 

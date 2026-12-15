@@ -39,6 +39,10 @@ export const CONTACT_SOCIAL_TYPE = buildEnumBundle(
     {TWITTER: "0", FACEBOOK: "1", XING: "2", LINKED_IN: "3", OTHER: "4", CUSTOM: "5"} as const,
 );
 
+// the encrypted body ("Body" of the api response) isn't kept in the stored "mail.raw" since the decrypted one is in "mail.body",
+// it gets replaced with this value so it's clear that it was wiped on purpose
+export const WIPED_MAIL_RAW_BODY = "<wiped>";
+
 export const MIME_TYPES = buildEnumBundle({MIME: "multipart/mixed", PLAINTEXT: "text/plain", DEFAULT: "text/html", AUTOMATIC: ""} as const);
 
 export const INDEXABLE_MAIL_FIELDS: ReadonlyArray<keyof Omit<IndexableMail, "pk" | "bodyCompression">> = [

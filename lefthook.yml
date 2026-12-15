@@ -1,0 +1,20 @@
+glob_matcher: doublestar
+
+pre-commit:
+  jobs:
+    - name: check and format
+      group:
+        piped: true
+        jobs:
+          - name: lint
+            glob: '**/*.{js,mjs,ts}'
+            run: pnpm run lint --fix {staged_files}
+            stage_fixed: true
+          - name: format:primary
+            glob: '**/*.{ts,js,cjs,mjs,json,yaml,yml}'
+            run: pnpm exec dprint fmt {staged_files}
+            stage_fixed: true
+          - name: format:imports
+            glob: '**/*.{js,ts}'
+            run: pnpm exec format-imports {staged_files}
+            stage_fixed: true

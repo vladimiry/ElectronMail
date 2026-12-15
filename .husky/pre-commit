@@ -1,1 +1,0 @@
-npm exec --package=lint-staged -- lint-staged

@@ -26,15 +26,15 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - &common-step_checkout
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # (v6) 2026-06-02
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # (v7.0.1) 2026-07-17
         with:
           persist-credentials: false
       - &common-step_setup-pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # (v6.1.0) 2026-09-05
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # (v6.1.1) 2026-11-03
         with:
           version: latest
       - &common-step_setup-node
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # (v6) 2026-04-20
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # (v7.2.0) 2026-12-02
         with:
           node-version: ${{ env.ELECTRON_MAIL_NODE_VERSION }}
           cache: pnpm
@@ -45,7 +45,7 @@ jobs:
         name: install node modules
         run: pnpm install --frozen-lockfile --reporter=append-only
       - name: cache artifact
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # (v5) 2026-04-13
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # (v6.1.0) 2026-06-24
         with:
           path: |
             ./output/git/backup
@@ -61,7 +61,7 @@ jobs:
         run: ./scripts/ci/list-fs-content.sh ./output/git/backup
       - name: tar artifact
         run: tar -cvf proton-clients-artifact.tar ./output/git/backup ./app/assets/db-search-monaco-editor
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # (v7) 2026-04-10
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # (v7.0.2) 2026-10-04
         with:
           name: proton-clients-artifact
           path: ./proton-clients-artifact.tar
@@ -82,11 +82,11 @@ jobs:
       - *common-step_envinfo
       - *common-step_install-node-modules
       - name: build
-        run: npm exec --package=npm-run-all -- npm-run-all lint build
+        run: pnpm npm-run-all lint build
       - name: print ./app files
         shell: bash
         run: ./scripts/ci/list-fs-content.sh ./app
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # (v7) 2026-04-10
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # (v7.0.2) 2026-10-04
         with:
           name: app-artifact-${{ runner.os }}
           path: ./app
@@ -141,7 +141,7 @@ jobs:
           sudo sed -i 's/#precedence ::ffff:0:0\/96  100/precedence ::ffff:0:0\/96  100/' /etc/gai.conf
       - name: setup lxd
         if: runner.os == 'Linux'
-        uses: canonical/setup-lxd@da2ac84e727dc534215fd14cd088b9209d65893b # (main) 2026-05-29
+        uses: canonical/setup-lxd@26bc8446fd35b5a48b491c62e01ac3ee570a9b7c # (main) 2026-12-11
         with:
           channel: '5.21/stable' # pin to secure, stable LTS track to bypass snapd 6.9 process bug
           preseed: |
@@ -197,7 +197,7 @@ jobs:
           ELECTRON_MAIL_NODE_DEST_ARCH: arm64
       - name: hash app packages
         run: pnpm run scripts/dist-packages/print-hashes
-      - uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # (v3) 2026-05-12
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # (v3.4.0) 2026-11-18
         continue-on-error: true
         id: upload-to-gh-draft-release___token
         with:
@@ -213,7 +213,7 @@ jobs:
         run: pnpm run scripts/dist-packages/upload
       - name: upload e2e output
         if: ${{ always() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # (v7) 2026-04-10
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # (v7.0.2) 2026-10-04
         with:
           name: output-e2e-artifact-${{ matrix.os }}
           path: ./output/e2e

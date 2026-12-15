@@ -15,10 +15,17 @@ echo "::group::setup system packages"
 apt-get update
 # libsecret-1-dev: for "keytar" compiling
 apt-get install --yes --no-install-recommends \
-  ca-certificates curl gnupg wget lsb-release build-essential python3 git libtool automake \
+  ca-certificates curl gnupg wget lsb-release build-essential python3 libtool automake \
   libsecret-1-dev
 # standard tools needed for package verification
 apt-get install --yes --no-install-recommends software-properties-common gnupg2
+
+# install newer git (>= 2.31.0 required by "lefthook") via git-core PPA using the same CI workaround
+apt-key adv --keyserver keyserver.ubuntu.com --recv-keys F911AB184317630C59970973E363C90F8F1B6217
+echo "deb http://ppa.launchpad.net/git-core/ppa/ubuntu focal main" > /etc/apt/sources.list.d/git-core.list
+apt-get update -o Acquire::Languages=none
+apt-get install --yes --no-install-recommends git
+git --version
 echo "::endgroup::"
 
 echo "::group::setup gcc12"

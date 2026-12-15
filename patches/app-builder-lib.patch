@@ -1,8 +1,8 @@
 diff --git a/dist/targets/linux/FpmTarget.js b/dist/targets/linux/FpmTarget.js
-index 02f784757757bb580b47cc1024a55bc15a1a02d9..483f5e1cdcd71b3d618a35f621d34eb31ee33712 100644
+index 0a47b61ea539f34c787c4acc6680575d2bbf5719..ac710a0a5ce5d63a424c9ad36c5ba5db5445a5a1 100644
 --- a/dist/targets/linux/FpmTarget.js
 +++ b/dist/targets/linux/FpmTarget.js
-@@ -371,7 +371,7 @@ export default class FpmTarget extends Target {
+@@ -352,7 +352,7 @@ export default class FpmTarget extends Target {
                      "(libuuid or libuuid1)" /* since 4.0.0 */,
                  ];
              case "pacman":
@@ -12,10 +12,10 @@ index 02f784757757bb580b47cc1024a55bc15a1a02d9..483f5e1cdcd71b3d618a35f621d34eb3
                  return [];
          }
 diff --git a/templates/nsis/include/installer.nsh b/templates/nsis/include/installer.nsh
-index b72ee8f806f611cb4e9eb3e6fc80383a65f6f972..09815b81eb4ff854f40a3d40649c2feb0d1aa095 100644
+index b6dcc0d5b9c6634efd02b5a323096e424164ea35..878582e7e1469f6b403d72239ebcb78bf3d6b5bd 100644
 --- a/templates/nsis/include/installer.nsh
 +++ b/templates/nsis/include/installer.nsh
-@@ -194,7 +194,7 @@
+@@ -249,7 +249,7 @@
        !insertmacro cleanupOldMenuDirectory
        !insertmacro createMenuDirectory
  
@@ -24,7 +24,7 @@ index b72ee8f806f611cb4e9eb3e6fc80383a65f6f972..09815b81eb4ff854f40a3d40649c2feb
        # clear error (if shortcut already exists)
        ClearErrors
        WinShell::SetLnkAUMI "$newStartMenuLink" "${APP_ID}"
-@@ -220,7 +220,7 @@
+@@ -275,7 +275,7 @@
        # The keepShortcuts mechanism is NOT enabled.
        # Shortcuts will be recreated.
        ${if} $keepShortcuts == "false"
@@ -33,7 +33,7 @@ index b72ee8f806f611cb4e9eb3e6fc80383a65f6f972..09815b81eb4ff854f40a3d40649c2feb
          ClearErrors
          WinShell::SetLnkAUMI "$newDesktopLink" "${APP_ID}"
        # The keepShortcuts mechanism IS enabled.
-@@ -235,7 +235,7 @@
+@@ -290,7 +290,7 @@
        ${elseif} $oldDesktopLink != $newDesktopLink
        ${orIfNot} ${FileExists} "$oldDesktopLink"
          ${ifNot} ${isUpdated}

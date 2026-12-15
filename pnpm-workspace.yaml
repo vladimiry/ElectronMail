@@ -13,7 +13,6 @@ patchedDependencies:
   'pureimage': patches/pureimage.patch
   'sodium-native': patches/sodium-native.patch
   'tough-cookie-web-storage-store': patches/tough-cookie-web-storage-store.patch
-  webpack: patches/webpack.patch
 allowBuilds:
   '@parcel/watcher': false
   'dprint': true
@@ -21,10 +20,11 @@ allowBuilds:
   'electron-winstaller': true
   'esbuild': true
   'keytar': false
+  lefthook: true
   'msgpackr-extract': false
   unrs-resolver: true
-updateConfig:
-  ignoreDependencies:
+update:
+  ignoreDeps:
     - '@types/node'
     - '@types/react'
     - 'bootstrap'
@@ -33,7 +33,11 @@ updateConfig:
     - 'ndx-query'
     - 'ngx-bootstrap'
     - 'pureimage'
+    - 'typescript'
 overrides:
-  'cmake-runtime': '4.1.1' # pin binary compatible with old Linux (used by "bare-make" to compile "sodium-native")
-  'ninja-runtime': '1.13.1' # pin binary compatible with old Linux (used by "bare-make" to compile "sodium-native")
-  'webpack': '5.110.3'
+  'bare-make': '1.8.0' # pin binary compatible with old Linux/GLIBC (used by "bare-make" to compile "sodium-native")
+  'cmake-runtime': '4.1.1' # pin binary compatible with old Linux/GLIBC (used by "bare-make" to compile "sodium-native")
+  'ninja-runtime': '1.13.1' # pin binary compatible with old Linux/GLIBC (used by "bare-make" to compile "sodium-native")
+minimumReleaseAgeExclude:
+  - electron-rpc-api@12.0.0
+  - pubsub-to-rpc-api@10.0.0

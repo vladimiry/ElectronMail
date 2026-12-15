@@ -1,6 +1,7 @@
 {
   "editor.formatOnSave": true,
   "editor.defaultFormatter": "dprint.dprint",
+  "tsImportSorter.configuration.autoFormat": "onSave",
   "files.exclude": {
     "**/.git": true,
     "**/node_modules": true,

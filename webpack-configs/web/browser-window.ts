@@ -1,10 +1,12 @@
 import AngularBabelLinkerPlugin from "@angular/compiler-cli/linker/babel";
 import {AngularWebpackPlugin, AngularWebpackPluginOptions} from "@ngtools/webpack";
 import {CompilerOptions, readConfiguration} from "@angular/compiler-cli"; // eslint-disable-line import-x/named
+import type {Compiler as WebpackCompiler} from "webpack";
 
 import {browserWindowAppPath, browserWindowPath, buildBaseWebConfig, cssRuleSetRules, sassLoaderRuleSetRules} from "./lib";
 import {BuildAngularCompilationFlags, BuildEnvVars} from "webpack-configs/model";
 import {buildBaseConfig, ENVIRONMENT, outputRelativePath, rootRelativePath} from "webpack-configs/lib";
+import {finalizeBrowserWindowBuild} from "scripts/finalize-browser-window-build";
 import {MONACO_EDITOR_ASSETS_SUBFOLDER, WEBPACK_WEB_CHUNK_NAMES} from "src/shared/const/webpack";
 
 const angularCompilationFlags: BuildAngularCompilationFlags = {aot: true, ivy: true};
@@ -17,7 +19,7 @@ const monacoEditorWorkers = {
         asset: "monaco-editor-worker",
     },
     ts: {
-        src: rootRelativePath("./node_modules/monaco-editor/esm/vs/language/typescript/ts.worker.js"),
+        src: rootRelativePath("./node_modules/monaco-editor/esm/vs/languages/features/typescript/ts.worker.js"),
         asset: "monaco-editor-ts-worker",
     },
 } as const;
@@ -31,19 +33,24 @@ const tsConfigFile = browserWindowPath(
 
 const mainWebpackConfig = buildBaseWebConfig({
     module: {
+        parser: {
+            javascript: {
+                worker: false,
+            },
+        },
         rules: [
             // monaco
             ...(() => [
-                ...Object.entries(monacoEditorWorkers).map(([, {src, asset}]) => ({
-                    test: src,
+                {
+                    test: /[\\/]node_modules[\\/]monaco-editor[\\/].*\.worker\.js$/,
                     use: {
                         loader: "string-loader",
                         options: {
-                            // making sure monaco workers don't get embeded into the bundle
-                            content: `export default function(){throw new Error('"${asset}" not bundled');}`,
+                            // making sure monaco workers don't get embedded into the main bundle
+                            content: `export default function(){throw new Error('Monaco worker should not be bundled in main bundle');}`,
                         },
                     },
-                })),
+                },
                 {
                     test: rootRelativePath("./node_modules/monaco-editor/esm/vs/base/common/platform.js"),
                     use: [{
@@ -66,7 +73,8 @@ const mainWebpackConfig = buildBaseWebConfig({
             // angular
             ...(() => [
                 {
-                    test: /\.m?[j|t]s$/,
+                    test: /\.m?[jt]s$/,
+                    exclude: /[\\/]node_modules[\\/]monaco-editor[\\/]/,
                     use: {
                         loader: "babel-loader",
                         options: {
@@ -85,6 +93,7 @@ const mainWebpackConfig = buildBaseWebConfig({
                 },
                 {
                     test: /\.[jt]sx?$/,
+                    exclude: /[\\/]node_modules[\\/]monaco-editor[\\/]/,
                     loader: "@ngtools/webpack",
                 },
                 {
@@ -137,10 +146,20 @@ const mainWebpackConfig = buildBaseWebConfig({
             };
             return new AngularWebpackPlugin(angularCompilerPluginOptions);
         })(),
+        {
+            apply(compiler: WebpackCompiler) {
+                compiler.hooks.done.tap("FinalizeBrowserWindowBuildPlugin", (stats) => {
+                    if (!stats.hasErrors()) {
+                        finalizeBrowserWindowBuild();
+                    }
+                });
+            },
+        },
     ],
     optimization: {
         splitChunks: {
             cacheGroups: {
+                defaultVendors: false,
                 monaco: {
                     test: /[\\/]node_modules[\\/]monaco-editor[\\/]/,
                     name: `${MONACO_EDITOR_ASSETS_SUBFOLDER}/monaco`,
@@ -148,6 +167,7 @@ const mainWebpackConfig = buildBaseWebConfig({
                 },
                 vendors: {
                     test: /[\\/]node_modules[\\/]/,
+                    type: "javascript/auto",
                     priority: -10,
                     filename: ({chunk}) => `vendor_${chunk?.hash}.js`,
                 },
@@ -186,10 +206,13 @@ const mainWebpackConfig = buildBaseWebConfig({
 const monacoWorkersWebpackConfig = buildBaseConfig({
     target: "web",
     experiments: {outputModule: true},
+    optimization: {
+        splitChunks: false,
+    },
     output: {
         path: outputRelativePath("./web", chunkName, MONACO_EDITOR_ASSETS_SUBFOLDER),
+        filename: "[name].mjs",
         publicPath: "auto",
-        // libraryTarget: "module",
     },
     entry: {
         [monacoEditorWorkers.editor.asset]: monacoEditorWorkers.editor.src,

@@ -221,7 +221,8 @@ export const documentCookiesForCustomScheme: documentCookiesForCustomSchemeType 
             logger.verbose(nameof(documentCookiesForCustomScheme), nameof(result.enable));
             const {document} = window;
             const getUrl = (): string => LOCAL_WEBCLIENT_ORIGIN;
-            const cookieJar = new CookieJar(new WebStorageCookieStore(window.sessionStorage));
+            // "enforceSecureOriginOnStorage: false" added since https://github.com/salesforce/tough-cookie/releases/tag/v6.1.0
+            const cookieJar = new CookieJar(new WebStorageCookieStore(window.sessionStorage), {enforceSecureOriginOnStorage: false});
 
             Object.defineProperty(document, "cookie", {
                 enumerable: true,

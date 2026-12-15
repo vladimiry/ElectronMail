@@ -122,7 +122,7 @@ function writeFile(file: string, content: Buffer | string): void {
 async function cleanDestAndMoveToIt({src, dest}: {src: string; dest: string}): Promise<void> {
     CONSOLE_LOG(`Moving ${src} to ${dest} (cleaning destination dir before)`);
     assertPathIsInCwd(dest);
-    await execShell(["npx", ["--no", "rimraf", dest]]);
+    await execShell(["pnpm", ["exec", "rimraf", dest]]);
     await fsExtra.move(src, dest);
 }
 
@@ -152,7 +152,7 @@ async function executeBuildFlow(
                 }
             } else { // cloning
                 assertPathIsInCwd(repoDir);
-                await execShell(["npx", ["--no", "rimraf", repoDir]]);
+                await execShell(["pnpm", ["exec", "rimraf", repoDir]]);
                 fsExtra.ensureDirSync(repoDir);
                 await execShell(["git", ["clone", "https://github.com/ProtonMail/WebClients.git", repoDir]]);
                 await execShell(["git", ["show", "--summary"], {cwd: repoDir}]);
@@ -228,7 +228,7 @@ async function executeBuildFlow(
 
         if (fsExtra.pathExistsSync(repoDistBackupDir)) { // taking "dist" from the backup
             assertPathIsInCwd(repoDistDir);
-            await execShell(["npx", ["--no", "rimraf", repoDistDir]]);
+            await execShell(["pnpm", ["exec", "rimraf", repoDistDir]]);
             const src = repoDistBackupDir;
             const dest = repoDistDir;
             CONSOLE_LOG(`Copying backup ${src} to ${dest}`);
@@ -259,7 +259,7 @@ async function executeBuildFlow(
                 })();
 
                 assertPathIsInCwd(repoDistDir);
-                await execShell(["npx", ["--no", "rimraf", repoDistDir]]);
+                await execShell(["pnpm", ["exec", "rimraf", repoDistDir]]);
 
                 {
                     await execShell(["yarn", [
@@ -317,7 +317,7 @@ async function executeBuildFlow(
                 const src = repoDistDir;
                 const dest = repoDistBackupDir;
                 assertPathIsInCwd(dest);
-                await execShell(["npx", ["--no", "rimraf", dest]]);
+                await execShell(["pnpm", ["exec", "rimraf", dest]]);
                 CONSOLE_LOG(`Backup ${src} to ${dest}`);
                 await fsExtra.copy(src, dest);
             }

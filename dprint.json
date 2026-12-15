@@ -5,7 +5,6 @@
   "lineWidth": 140,
   "newLineKind": "lf",
   "typescript": {
-    "semiColons": "prefer",
     "quoteStyle": "alwaysDouble",
     "arrowFunction.useParentheses": "force",
     "importDeclaration.forceSingleLine": false,
@@ -14,7 +13,8 @@
     "exportDeclaration.spaceSurroundingNamedExports": false,
     "module.sortImportDeclarations": "maintain",
     "spaceSurroundingProperties": false,
-    "spaceAround": false
+    "spaceAround": false,
+    "semicolons": "prefer"
   },
   "yaml": {
     "indentWidth": 2,
@@ -50,8 +50,8 @@
     "/output"
   ],
   "plugins": [
-    "npm:@dprint/json@0.25.0",
-    "npm:@dprint/typescript@0.96.1",
+    "npm:@dprint/json@0.28.3",
+    "npm:@dprint/typescript@0.104.2",
     "npm:dprint-plugin-yaml@0.6.0"
   ]
 }

@@ -107,11 +107,8 @@ const compileRegularNativeDeps = async (): Promise<void> => {
                 : undefined),
         };
 
-        await execShell(["npm", [
+        await execShell(["pnpm", [
             "exec",
-            "--package",
-            ELECTRON_REBUILD_NAMING.package,
-            "--",
             ELECTRON_REBUILD_NAMING.executable,
             "--build-from-source",
             "--force",

@@ -129,12 +129,13 @@
     class="overflow-auto"
 >
     <!-- TODO consider using "virtual list", ie render only visible data -->
-    <electron-mail-db-view-mail
-        *ngFor="let item of items.slice(0, (paging$ | async)?.end); trackBy: trackByMailBundleItem"
-        [attr.data-pk]="item.mail.pk"
-        [conversationSize]="item.conversationSize"
-        [mail]="item.mail"
-    ></electron-mail-db-view-mail>
+    @for (item of items.slice(0, (paging$ | async)?.end); track item.mail.pk) {
+        <electron-mail-db-view-mail
+            [attr.data-pk]="item.mail.pk"
+            [conversationSize]="item.conversationSize"
+            [mail]="item.mail"
+        ></electron-mail-db-view-mail>
+    }
     <button
         (click)="loadMore()"
         *ngIf="(paging$ | async)?.nextPageSize; let nextPageSize;"

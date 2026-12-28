@@ -225,5 +225,12 @@ export const secondSearchStep = async (
 
     if (codeFilterService) codeFilterService.dispose();
 
+    // each folder references all the matched conversations, the UI doesn't need them here but they would all go over IPC
+    for (const {mail} of mailsBundleItems) {
+        for (const folder of mail.folders) {
+            folder.rootConversationNodes = [];
+        }
+    }
+
     return mailsBundleItems;
 };

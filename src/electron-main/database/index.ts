@@ -172,15 +172,18 @@ export class Database {
     async loadFromFile(): Promise<void> {
         this.logger.info(nameof(Database.prototype.loadFromFile)); // eslint-disable-line @typescript-eslint/unbound-method
 
-        if (!(await this.persisted())) {
-            throw new Error(`${this.options.file} does not exist`);
-        }
+        // queued since a save started before the logout might still be writing the file
+        await this.saveToFileQueue.q(async () => {
+            if (!(await this.persisted())) {
+                throw new Error(`${this.options.file} does not exist`);
+            }
 
-        const duration = hrtimeDuration();
+            const duration = hrtimeDuration();
 
-        this.dbInstance = await this.serializer.read(await this.buildEncryptionAdapter());
+            this.dbInstance = await this.serializer.read(await this.buildEncryptionAdapter());
 
-        this.logStats(nameof(Database.prototype.loadFromFile), duration); // eslint-disable-line @typescript-eslint/unbound-method
+            this.logStats(nameof(Database.prototype.loadFromFile), duration); // eslint-disable-line @typescript-eslint/unbound-method
+        });
     }
 
     async saveToFile(): Promise<void> {

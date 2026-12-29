@@ -38,8 +38,9 @@ export async function buildDbExportEndpoints(
                     return subscriber.error(new Error(`Failed to resolve account by the provided "type/login"`));
                 }
 
-                const mails = mailPks
-                    ? Object.values(account.mails).filter(({pk}) => mailPks.includes(pk))
+                const mailPksSet = mailPks && new Set(mailPks);
+                const mails = mailPksSet
+                    ? Object.values(account.mails).filter(({pk}) => mailPksSet.has(pk))
                     : Object.values(account.mails);
                 const mailsCount = mails.length;
 

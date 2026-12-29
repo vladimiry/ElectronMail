@@ -181,6 +181,7 @@ export class Database {
             const duration = hrtimeDuration();
 
             this.dbInstance = await this.serializer.read(await this.buildEncryptionAdapter());
+            this.queuedSaveToFile = undefined;
 
             this.logStats(nameof(Database.prototype.loadFromFile), duration); // eslint-disable-line @typescript-eslint/unbound-method
         });
@@ -191,7 +192,12 @@ export class Database {
 
         // a save that is queued but not started yet reads the data once it starts, so it covers this call too
         // (otherwise, with several accounts syncing, the session database gets fully serialized again for each of them)
+        const {dbInstance} = this;
         this.queuedSaveToFile ??= this.saveToFileQueue.q(async () => {
+            if (this.dbInstance !== dbInstance) {
+                // logout happened while waiting, saving now might replace the stored data with an empty database
+                throw new Error("Saving has been aborted since the database got reset or reloaded");
+            }
             // data gets read from here on, so the next calls need another save
             // (asap-es starts jobs asynchronously, so this always runs after the assignment above)
             this.queuedSaveToFile = undefined;
@@ -217,6 +223,7 @@ export class Database {
 
     reset(): void {
         this.dbInstance = Database.buildEmptyDb();
+        this.queuedSaveToFile = undefined;
     }
 
     stat(): {records: number; conversationEntries: number; mails: number; folders: number; contacts: number} {

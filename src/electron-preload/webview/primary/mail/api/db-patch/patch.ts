@@ -1,3 +1,5 @@
+import {chunk} from "remeda";
+
 import {curryFunctionMembers} from "src/shared/util";
 import * as Database from "src/electron-preload/webview/lib/database-entity";
 import {DbPatch} from "src/shared/api/common";
@@ -5,12 +7,13 @@ import {isIgnorable404Error} from "src/electron-preload/webview/primary/util";
 import {LABEL_TYPE, SYSTEM_FOLDER_IDENTIFIERS} from "src/shared/model/database";
 import {Logger} from "src/shared/model/common";
 import {ProviderApi} from "src/electron-preload/webview/primary/mail/provider-api/model";
+import {resolveIpcMainApi, sanitizeProtonApiError} from "src/electron-preload/lib/util";
 import * as RestModel from "src/electron-preload/webview/lib/rest-model";
-import {sanitizeProtonApiError} from "src/electron-preload/lib/util";
 
 export const buildDbPatch = async (
     providerApi: ProviderApi,
-    input: {events: Array<Pick<RestModel.Event, "Messages" | "Labels" | "Contacts">>; parentLogger: Logger},
+    // without "login" the stored mails don't get resolved, so all the updated ones get fetched
+    input: {events: Array<Pick<RestModel.Event, "Messages" | "Labels" | "Contacts">>; parentLogger: Logger; login?: string},
     nullUpsert = false,
 ): Promise<DbPatch> => {
     const logger = curryFunctionMembers(input.parentLogger, nameof(buildDbPatch));
@@ -109,8 +112,40 @@ export const buildDbPatch = async (
         //      404/422 error can be ignored as if it occurs because user was moving the email from here to there ending up
         //      removing it while syncing cycle was in progress
 
+        const mergedMailPks = new Set<string>();
+
+        // updating the stored mails with the events data, no need to fetch the complete message if just flags/labels got changed
+        if (input.login) {
+            const {login} = input;
+            const eventMessagesMappedByPk = new Map(
+                mapping.mails.upsertIds.flatMap(({id}) => {
+                    const updates = mapping.mails.updatesMappedByEntityId.get(id) ?? [];
+                    const eventMessages = updates.flatMap(({Action, Message}) =>
+                        Action === RestModel.EVENT_ACTION.UPDATE_FLAGS && Message ? [Message] : []
+                    );
+                    return eventMessages.length === updates.length ? [[Database.buildPk(id), eventMessages] as const] : [];
+                }),
+            );
+
+            // small portions as the merging is synchronous, so a large one would freeze the page
+            for (const pks of chunk([...eventMessagesMappedByPk.keys()], 20)) {
+                for (const mail of await resolveIpcMainApi({logger})("dbGetAccountStoredMails")({login, pks})) {
+                    const mergedMail = Database.mergeMailFlagsUpdates(mail, eventMessagesMappedByPk.get(mail.pk) ?? [], logger);
+                    if (mergedMail) {
+                        patch.mails.upsert.push(mergedMail);
+                        mergedMailPks.add(mergedMail.pk);
+                    }
+                }
+            }
+
+            logger.verbose(`flags/labels only updates: ${eventMessagesMappedByPk.size}, applied without fetching: ${mergedMailPks.size}`);
+        }
+
         // fetching mails
         for (const {id /*, gotTrashed */} of mapping.mails.upsertIds) {
+            if (mergedMailPks.has(Database.buildPk(id))) {
+                continue;
+            }
             try {
                 const response = await providerApi.message.getMessage(id);
                 patch.mails.upsert.push(await Database.buildMail(response.Message, providerApi));

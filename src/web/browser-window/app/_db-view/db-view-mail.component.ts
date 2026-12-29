@@ -57,8 +57,4 @@ export class DbViewMailComponent {
                 : []
         ).join(" ");
     }
-
-    trackFolder(...[, {id}]: readonly [number, View.Folder]): View.Folder["id"] {
-        return id;
-    }
 }

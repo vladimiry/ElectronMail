@@ -360,12 +360,6 @@ export class DbViewMailsComponent extends DbViewAbstractComponent implements OnI
         this.store.dispatch(DB_VIEW_ACTIONS.Paging({webAccountPk: this.webAccountPk, mailsBundleKey: this.mailsBundleKey}));
     }
 
-    trackByMailBundleItem(
-        ...[, {mail: {pk}}]: readonly [number, Unpacked<Unpacked<typeof DbViewMailsComponent.prototype.items$>>]
-    ): string {
-        return pk;
-    }
-
     deleteMessages(): void {
         this.resolveSinglePlainItemsAndPkNotification().subscribe(([items, pk]) => {
             const messageIds = items.map((item) => item.mail.id);

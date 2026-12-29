@@ -1,13 +1,18 @@
+import {isDeepEqual, omit} from "remeda";
+
 import {buildBaseEntity, buildPk} from "src/electron-preload/webview/lib/database-entity/index";
 import {buildLoggerBundle} from "src/electron-preload/lib/util";
 import * as DatabaseModel from "src/shared/model/database";
 import {isErrorOnRateLimitedMethodCall} from "src/electron-preload/webview/lib/util";
-import {lzutf8Util} from "src/shared/util/entity";
+import {Logger} from "src/shared/model/common";
+import {lzutf8Util, parseProtonRestModel} from "src/shared/util/entity";
 import {MessagesResponse} from "src/electron-preload/webview/lib/rest-model";
 import {MIME_TYPES, WIPED_MAIL_RAW_BODY} from "src/shared/model/database";
 import {ONE_SECOND_MS, PACKAGE_VERSION} from "src/shared/const";
 import {ProviderApi} from "src/electron-preload/webview/primary/mail/provider-api/model";
 import * as RestModel from "src/electron-preload/webview/lib/rest-model";
+
+type EventMessage = Exclude<Unpacked<Required<RestModel.Event>["Messages"]>["Message"], undefined>;
 
 const logger = buildLoggerBundle(__filename);
 
@@ -120,5 +125,58 @@ export async function buildMail(
         mimeType: "MIMEType" in input
             ? input.MIMEType
             : MIME_TYPES.AUTOMATIC,
+    };
+}
+
+const flagFields = ["Unread", "IsReplied", "IsRepliedAll", "IsForwarded", "Flags"];
+
+function resolveUpdatedLabelIDs(
+    current: RestModel.Message["LabelIDs"],
+    {LabelIDs, LabelIDsAdded, LabelIDsRemoved}: EventMessage,
+): RestModel.Message["LabelIDs"] | undefined {
+    if (LabelIDs || (!LabelIDsAdded && !LabelIDsRemoved)) {
+        return LabelIDs;
+    }
+    return [...current.filter((id) => !LabelIDsRemoved?.includes(id)), ...(LabelIDsAdded ?? [])];
+}
+
+// applies the "UPDATE_FLAGS" events to the stored mail, the way the proton client does it (see its "parseLabelIDsInEvent" function)
+// returns "undefined" if there is any doubt that only the flags/labels got changed, so the complete message needs to be fetched then
+export function mergeMailFlagsUpdates(
+    mail: DatabaseModel.Mail,
+    eventMessages: readonly EventMessage[],
+    parentLogger: Logger,
+): DatabaseModel.Mail | undefined {
+    if (mail.failedDownload || mail.state === DatabaseModel.MAIL_STATE.DRAFT) {
+        return;
+    }
+
+    let raw = parseProtonRestModel(mail);
+
+    for (const eventMessage of eventMessages) {
+        const LabelIDs = resolveUpdatedLabelIDs(raw.LabelIDs, eventMessage);
+        const incoming: Record<string, unknown> = omit(eventMessage, ["LabelIDs", "LabelIDsAdded", "LabelIDsRemoved"]);
+        const current = raw as unknown as typeof incoming;
+        const unexpectedFields = [
+            ...flagFields.filter((key) => typeof incoming[key] !== "number"),
+            ...Object.keys(incoming).filter((key) =>
+                !flagFields.includes(key) && key in current && !isDeepEqual(incoming[key], current[key])
+            ),
+        ];
+
+        if (!LabelIDs || unexpectedFields.length) {
+            parentLogger.verbose(nameof(mergeMailFlagsUpdates), `unexpected fields: ${unexpectedFields.join(", ")}`);
+            return;
+        }
+
+        raw = {...raw, ...incoming, LabelIDs: [...new Set(LabelIDs)]};
+    }
+
+    return {
+        ...mail,
+        ...buildBaseEntity(raw),
+        mailFolderIds: raw.LabelIDs,
+        unread: Boolean(raw.Unread),
+        replyType: resolveReplyType(raw),
     };
 }

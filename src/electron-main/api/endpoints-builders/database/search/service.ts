@@ -15,24 +15,19 @@ export function searchRootConversationNodes(
     {mailPks, folderIds}: DeepReadonly<{mailPks?: Array<Mail["pk"]>; folderIds?: Array<Folder["pk"]>}> = {},
     includingSpam: boolean,
 ): View.RootConversationNode[] {
-    // TODO optimize search: implement custom search instead of getting all the mails first and then narrowing the list down
     // TODO don't create functions inside iterations so extensively, "filter" / "walkConversationNodesTree" calls
-    const {rootNodePrototypes, folders} = searchService.buildFoldersAndRootNodePrototypes(account, includingSpam);
-    const filteredByMails = mailPks
-        ? rootNodePrototypes.filter((rootNodePrototype) => {
-            let matched = false;
-            // don't filter by folders here as folders are not yet linked to root nodes at this point
-            walkConversationNodesTree([rootNodePrototype], ({mail}) => {
-                matched = Boolean(mail && mailPks.includes(mail.pk));
-                if (!matched) {
-                    return;
-                }
-                return "break";
-            });
-            return matched;
-        })
-        : rootNodePrototypes;
-    const filteredByMailsWithFoldersAttached = searchService.fillFoldersAndReturnRootConversationNodes(filteredByMails);
+    const conversationPks = mailPks && new Set(
+        // the search index might still list a mail which is no longer in the database
+        mailPks.map((mailPk) => account.mails[mailPk]?.conversationEntryPk),
+    );
+    const {rootNodePrototypes, folders} = searchService.buildFoldersAndRootNodePrototypes(
+        account,
+        includingSpam,
+        // whole conversations, not just the requested mails, since the conversation size/summary depends on all of them
+        conversationPks
+            && Object.values(account.mails).filter(({conversationEntryPk}) => conversationPks.has(conversationEntryPk)),
+    );
+    const filteredByMailsWithFoldersAttached = searchService.fillFoldersAndReturnRootConversationNodes(rootNodePrototypes);
 
     const result = folderIds
         ? filteredByMailsWithFoldersAttached.filter((rootNodePrototype) => {
@@ -229,6 +224,13 @@ export const secondSearchStep = async (
     }
 
     if (codeFilterService) codeFilterService.dispose();
+
+    // each folder references all the matched conversations, the UI doesn't need them here but they would all go over IPC
+    for (const {mail} of mailsBundleItems) {
+        for (const folder of mail.folders) {
+            folder.rootConversationNodes = [];
+        }
+    }
 
     return mailsBundleItems;
 };

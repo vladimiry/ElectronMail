@@ -1,7 +1,7 @@
 import {omit} from "remeda";
 
 import {buildAccountFoldersResolver} from "src/electron-main/database/util";
-import {CONVERSATION_TYPE, ConversationEntry, FsDbAccount, SYSTEM_FOLDER_IDENTIFIERS, View} from "src/shared/model/database";
+import {CONVERSATION_TYPE, ConversationEntry, FsDbAccount, Mail, SYSTEM_FOLDER_IDENTIFIERS, View} from "src/shared/model/database";
 import {mailDateComparatorDefaultsToDesc, walkConversationNodesTree} from "src/shared/util";
 
 type splitAndFormatAndFillSummaryFoldersType = (folders: View.Folder[]) => {system: View.Folder[]; custom: View.Folder[]};
@@ -52,7 +52,7 @@ export const splitAndFormatAndFillSummaryFolders: splitAndFormatAndFillSummaryFo
     return result;
 })();
 
-function resolveAccountConversationNodes(account: DeepReadonly<FsDbAccount>): ConversationEntry[] {
+function resolveAccountConversationNodes(mails: DeepReadonly<Mail[]>): ConversationEntry[] {
     const buildEntry = ({pk, mailPk}: Pick<ConversationEntry, "pk" | "mailPk">): ConversationEntry => ({
         pk,
         id: pk,
@@ -64,7 +64,7 @@ function resolveAccountConversationNodes(account: DeepReadonly<FsDbAccount>): Co
     });
     const entriesMappedByPk = new Map<ConversationEntry["pk"], ConversationEntry>();
 
-    for (const mail of Object.values(account.mails)) {
+    for (const mail of mails) {
         const rootEntryPk = mail.conversationEntryPk;
         const mailEntryPk = `${rootEntryPk}:${mail.pk}`;
 
@@ -82,8 +82,9 @@ function resolveAccountConversationNodes(account: DeepReadonly<FsDbAccount>): Co
 export function buildFoldersAndRootNodePrototypes(
     account: DeepReadonly<FsDbAccount>,
     includingSpam: boolean,
+    mails: DeepReadonly<Mail[]> = Object.values(account.mails),
 ): {folders: View.Folder[]; rootNodePrototypes: View.ConversationNode[]} {
-    const conversationEntries = resolveAccountConversationNodes(account);
+    const conversationEntries = resolveAccountConversationNodes(mails);
     type nodeLookupType = (
         // eslint-disable-next-line @typescript-eslint/no-duplicate-type-constituents
         pk: ConversationEntry["pk"] | Required<ConversationEntry>["previousPk"],

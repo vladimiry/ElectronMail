@@ -45,6 +45,18 @@ const isConfidential = ((encryptedValues: Array<RestModel.Message["IsEncrypted"]
     // Rest.ENCRYPTED_STATUS.AUTOREPLY,
 ]);
 
+function resolveReplyType(
+    {IsReplied, IsRepliedAll, IsForwarded}: Pick<RestModel.Message, "IsReplied" | "IsRepliedAll" | "IsForwarded">,
+): DatabaseModel.Mail["replyType"] {
+    return (IsReplied || IsRepliedAll) && IsForwarded
+        ? DatabaseModel.REPLY_TYPE.REPLY_FORWARD
+        : IsReplied || IsRepliedAll
+        ? DatabaseModel.REPLY_TYPE.REPLY
+        : IsForwarded
+        ? DatabaseModel.REPLY_TYPE.FORWARD
+        : DatabaseModel.REPLY_TYPE.NONE;
+}
+
 export async function buildMail(
     input: RestModel.Message | MessagesResponse["Messages"][number],
     api: ProviderApi,
@@ -104,13 +116,7 @@ export async function buildMail(
         unread: Boolean(input.Unread),
         state: directTypeMapping[input.Type],
         confidential: isConfidential(input),
-        replyType: (input.IsReplied || input.IsRepliedAll) && input.IsForwarded
-            ? DatabaseModel.REPLY_TYPE.REPLY_FORWARD
-            : input.IsReplied || input.IsRepliedAll
-            ? DatabaseModel.REPLY_TYPE.REPLY
-            : input.IsForwarded
-            ? DatabaseModel.REPLY_TYPE.FORWARD
-            : DatabaseModel.REPLY_TYPE.NONE,
+        replyType: resolveReplyType(input),
         mimeType: "MIMEType" in input
             ? input.MIMEType
             : MIME_TYPES.AUTOMATIC,

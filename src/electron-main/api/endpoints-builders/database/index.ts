@@ -33,6 +33,7 @@ type Methods = keyof Pick<
     | "dbGetAccountDataView"
     | "dbGetAccountFoldersView"
     | "dbGetAccountMail"
+    | "dbGetAccountStoredMails"
     | "dbExport"
     | "dbExportMailAttachmentsNotification"
     | "dbSearchRootConversationNodes"
@@ -251,6 +252,15 @@ export async function buildEndpoints(ctx: Context): Promise<Pick<IpcMainApiEndpo
                     )
                     : "",
             };
+        },
+
+        // the mails get returned as they are stored (compressed), the ones not found are skipped
+        async dbGetAccountStoredMails({login, pks}) {
+            _logger.info(nameof(endpoints.dbGetAccountStoredMails));
+
+            const mails = ctx.db.getAccount({login})?.mails;
+
+            return pks.flatMap((pk) => mails?.[pk] ?? []);
         },
     };
 

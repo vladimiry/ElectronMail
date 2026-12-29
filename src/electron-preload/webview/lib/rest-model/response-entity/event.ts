@@ -5,7 +5,7 @@ import {Label} from "src/electron-preload/webview/lib/rest-model/response-entity
 import {SYSTEM_FOLDER_IDENTIFIERS} from "src/shared/model/database";
 
 interface EventSubMessage {
-    Message?: {LabelIDsAdded?: typeof SYSTEM_FOLDER_IDENTIFIERS._.values};
+    Message?: {LabelIDsAdded?: typeof SYSTEM_FOLDER_IDENTIFIERS._.values; LabelIDsRemoved?: string[]} & Partial<Message>;
 }
 
 export interface Event<TypeRecord = typeof EVENT_ACTION._.nameValueMap, A = TypeRecord[keyof TypeRecord]> {

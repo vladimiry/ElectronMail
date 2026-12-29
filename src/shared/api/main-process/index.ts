@@ -65,6 +65,8 @@ export const ENDPOINTS_DEFINITION = {
 
     dbGetAccountMail: ActionType.Promise<DbModel.DbAccountPk & {pk: DbModel.Mail["pk"]}, DbModel.Mail>(),
 
+    dbGetAccountStoredMails: ActionType.Promise<DbModel.DbAccountPk & {pks: Array<DbModel.Mail["pk"]>}, DbModel.Mail[]>(),
+
     dbExport: ActionType.Observable<
         DeepReadonly<
             DbModel.DbAccountPk & {

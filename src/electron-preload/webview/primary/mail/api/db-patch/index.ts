@@ -55,7 +55,11 @@ const buildDbPatchEndpoint = (
                     if (typeof fetchedEvents === "object") {
                         return from((async () => {
                             await persistDatabasePatch(providerApi, {
-                                patch: await buildDbPatch(providerApi, {events: fetchedEvents.events, parentLogger: logger}),
+                                patch: await buildDbPatch(providerApi, {
+                                    events: fetchedEvents.events,
+                                    parentLogger: logger,
+                                    login: input.login,
+                                }),
                                 metadata: {latestEventId: fetchedEvents.latestEventId, fetchStage: "events"},
                                 login: input.login,
                             }, logger);
